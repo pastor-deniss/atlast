@@ -1103,4 +1103,7 @@ export const sw: Record<string, string> = {
   "This person is a Group Admin or Treasurer. Someone who runs a group cannot also be on the AtLast team.": "Mtu huyu ni Msimamizi wa Kikundi au Mweka Hazina. Anayeongoza kikundi hawezi pia kuwa kwenye timu ya AtLast.",
   "This person is on the AtLast team, so they cannot be a Treasurer.": "Mtu huyu yuko kwenye timu ya AtLast, hivyo hawezi kuwa Mweka Hazina.",
   "This person is on the AtLast team, so they cannot be a Group Admin.": "Mtu huyu yuko kwenye timu ya AtLast, hivyo hawezi kuwa Msimamizi wa Kikundi.",
+  "This person already has an AtLast account and has applied to join this group. Their application is waiting for the Group Admin to open a vote. They do not need a code: they sign in with their own PIN.": "Mtu huyu tayari ana akaunti ya AtLast na ameomba kujiunga na kikundi hiki. Ombi lake linasubiri Msimamizi wa Kikundi afungue kura. Hahitaji msimbo: anaingia kwa PIN yake mwenyewe.",
+  "This person already has an AtLast account and is in another group. They do not need a code: they sign in with their own PIN.": "Mtu huyu tayari ana akaunti ya AtLast na yuko kwenye kikundi kingine. Hahitaji msimbo: anaingia kwa PIN yake mwenyewe.",
+  "This person already has an AtLast account but is not in any group yet. They do not need a code: they sign in with their own PIN and can apply to join from Find a Group.": "Mtu huyu tayari ana akaunti ya AtLast lakini bado hayuko kwenye kikundi chochote. Hahitaji msimbo: anaingia kwa PIN yake mwenyewe na anaweza kuomba kujiunga kupitia Tafuta Kikundi.",
 };
