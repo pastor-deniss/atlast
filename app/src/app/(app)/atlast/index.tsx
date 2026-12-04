@@ -5,18 +5,20 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Card, Chevron, icon, MenuRow, Pill } from '@/components/ui/screen';
+import { Card, Chevron, icon, IconBadge, MenuRow, Pill } from '@/components/ui/screen';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useSession } from '@/lib/auth/session-context';
 import { ATLAST_ROLE_LABEL, canOversee, fetchAtlastAccess, loadTeam, type AtlastAccess } from '@/lib/atlast-staff';
+import { byAttention, loadEcosystem, needsAttention, type GroupHealth } from '@/lib/ecosystem';
 import { loadConsoleGroups, type ConsoleGroup } from '@/lib/group-rules';
 import { useT } from '@/lib/i18n';
 
 // AtLast console, for the AtLast team, with no membership needed: the owner
-// and Support see every group, a Steward the groups assigned to them. Shows
-// each group's lock status, its Steward, and any rule change waiting on
-// AtLast (to open the vote, or to decide once a third of members said yes).
+// and Support see every group, a Steward the groups assigned to them. An
+// overview of all of them: totals, then each group with its health score and
+// warning signs (most worrying first), lock status, Steward, and any rule
+// change waiting on AtLast.
 export default function AtlastConsoleScreen() {
   const t = useT();
   const theme = useTheme();
@@ -25,6 +27,7 @@ export default function AtlastConsoleScreen() {
   const [access, setAccess] = useState<AtlastAccess | null>(null);
   const [groups, setGroups] = useState<ConsoleGroup[]>([]);
   const [stewardName, setStewardName] = useState<Map<string, string>>(new Map());
+  const [health, setHealth] = useState<Map<string, GroupHealth>>(new Map());
 
   const load = useCallback(async () => {
     if (!session) return;
@@ -32,7 +35,10 @@ export default function AtlastConsoleScreen() {
     setAccess(a);
     if (!a.role) return;
     const all = await loadConsoleGroups();
-    setGroups(all.filter((g) => canOversee(a, g.id)));
+    const mine = all.filter((g) => canOversee(a, g.id));
+    setGroups(mine);
+    const h = await loadEcosystem(mine.map((g) => g.id));
+    setHealth(new Map(h.map((x) => [x.id, x])));
     if (a.role === 'owner') {
       const { staff, stewardByGroup } = await loadTeam();
       const nameOf = new Map(staff.map((s) => [s.user_id, s.name]));
@@ -57,6 +63,20 @@ export default function AtlastConsoleScreen() {
       </ThemedView>
     );
   }
+
+  const sorted = [...groups].sort((a, b) => {
+    const ha = health.get(a.id);
+    const hb = health.get(b.id);
+    return ha && hb ? byAttention(ha, hb) : 0;
+  });
+  const healths = [...health.values()];
+  const attention = healths.filter(needsAttention).length;
+  const totalMembers = groups.reduce((n, g) => n + g.members, 0);
+  const currencies = [...new Set(healths.map((h) => h.currency))];
+  const totalSavings =
+    currencies.length === 1
+      ? `${currencies[0]} ${Math.round(healths.reduce((n, h) => n + h.overview.savings, 0)).toLocaleString()}`
+      : null;
 
   const waiting = (g: ConsoleGroup) =>
     g.open && (g.open.status === 'proposed' || (g.open.needed !== null && g.open.yes >= g.open.needed));
@@ -83,12 +103,24 @@ export default function AtlastConsoleScreen() {
               />
             </Card>
           ) : null}
+          {groups.length > 0 ? (
+            <View style={styles.tiles}>
+              <Tile iconName={['person.3', 'groups']} value={String(groups.length)} label={t('Groups')} />
+              <Tile iconName={['person.2', 'group']} value={String(totalMembers)} label={t('Members')} />
+              <Tile
+                iconName={['exclamationmark.triangle', 'warning']}
+                value={health.size ? String(attention) : '…'}
+                label={t('Need attention')}
+              />
+              {totalSavings ? <Tile iconName={['banknote', 'payments']} value={totalSavings} label={t('Total Savings')} /> : null}
+            </View>
+          ) : null}
           {groups.length === 0 ? (
             <ThemedText type="default" themeColor="textSecondary">
               {t('No groups assigned to you yet.')}
             </ThemedText>
           ) : null}
-          {groups.map((g) => (
+          {sorted.map((g) => (
             <Pressable
               key={g.id}
               accessibilityRole="button"
@@ -112,8 +144,23 @@ export default function AtlastConsoleScreen() {
                       </ThemedText>
                     ) : null}
                   </View>
+                  {health.get(g.id) ? (
+                    <View style={styles.score}>
+                      <ThemedText type="subtitle" style={styles.scoreValue}>
+                        {health.get(g.id)!.overview.health.score}
+                      </ThemedText>
+                      <Pill label={t(health.get(g.id)!.band.label)} tone={health.get(g.id)!.band.tone} />
+                    </View>
+                  ) : null}
                   <Chevron />
                 </View>
+                {health.get(g.id)?.flags.length ? (
+                  <View style={styles.flags}>
+                    {health.get(g.id)!.flags.map((f) => (
+                      <Pill key={f.key} label={t(f.text, f.vars)} tone={f.tone} />
+                    ))}
+                  </View>
+                ) : null}
                 {g.open ? (
                   <View style={styles.row}>
                     <Pill
@@ -137,7 +184,29 @@ export default function AtlastConsoleScreen() {
   );
 }
 
+function Tile({ iconName, value, label }: { iconName: [string, string]; value: string; label: string }) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.tile, { backgroundColor: theme.backgroundSelected }]}>
+      <IconBadge name={icon(iconName[0], iconName[1])} size={32} />
+      <ThemedText type="smallBold" style={styles.tileValue}>
+        {value}
+      </ThemedText>
+      <ThemedText type="small" themeColor="textSecondary" style={styles.tileLabel}>
+        {label}
+      </ThemedText>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  tile: { flexGrow: 1, flexBasis: 140, alignItems: 'center', gap: Spacing.one, padding: Spacing.three, borderRadius: 14 },
+  tileValue: { fontSize: 18 },
+  tileLabel: { textAlign: 'center' },
+  score: { alignItems: 'flex-end', gap: Spacing.half },
+  scoreValue: { fontSize: 22, lineHeight: 26 },
+  flags: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.one, marginTop: Spacing.two },
   flex: { flex: 1 },
   center: { alignItems: 'center', justifyContent: 'center', padding: Spacing.four },
   content: { flexGrow: 1, padding: Spacing.four, paddingBottom: Spacing.five },

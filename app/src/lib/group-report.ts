@@ -32,6 +32,8 @@ export type GroupOverview = {
   activeLoans: number;
   activeLoansOwed: number;
   repaidShare: number; // 0..100: repaid so far / total due, over every loan paid out
+  overdueLoans: number; // active loans past their due date
+  defaultedLoans: number;
 };
 
 export type PeriodTotals = { key: string; label: string; contributions: number; disbursed: number; repayments: number };
@@ -158,6 +160,8 @@ export async function loadGroupOverview(groupId: string, contributionFrequency: 
     allLoans: loans.length,
     activeLoans: active.length,
     activeLoansOwed: active.reduce((s, l) => s + l.outstanding, 0),
+    overdueLoans: active.filter((l) => l.overdue).length,
+    defaultedLoans: loans.filter((l) => l.status === 'defaulted').length,
     repaidShare: totalDue > 0 ? Math.round((totalRepaid / totalDue) * 100) : 0,
   };
 }

@@ -2,22 +2,25 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { BarList } from '@/components/charts/bar-list';
+import { HealthGauge } from '@/components/charts/health-gauge';
 import { GroupRulesView } from '@/components/group-rules-view';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/ui/button';
-import { Card, Divider } from '@/components/ui/screen';
+import { Card, Divider, Pill } from '@/components/ui/screen';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useSession } from '@/lib/auth/session-context';
 import { formatDateTime } from '@/lib/datetime';
 import { canOversee, fetchAtlastAccess } from '@/lib/atlast-staff';
+import { loadEcosystem, type GroupHealth } from '@/lib/ecosystem';
 import { loadGroupAudit, type AuditRow } from '@/lib/group-rules';
 import { useT } from '@/lib/i18n';
 import { fetchNames } from '@/lib/spending';
 import { supabase } from '@/lib/supabase';
 
-type Tab = 'rules' | 'members' | 'audit';
+type Tab = 'overview' | 'rules' | 'members' | 'audit';
 type MemberRow = { user_id: string; role: string; status: string; name: string };
 
 // One group in the AtLast console: its rules (same view members see, with
@@ -32,7 +35,8 @@ export default function AtlastGroupScreen() {
   const [members, setMembers] = useState<MemberRow[]>([]);
   const [group, setGroup] = useState<{ name: string; currency: string } | null>(null);
   const [allowed, setAllowed] = useState<boolean | null>(null);
-  const [tab, setTab] = useState<Tab>('rules');
+  const [tab, setTab] = useState<Tab>('overview');
+  const [health, setHealth] = useState<GroupHealth | null>(null);
   const [audit, setAudit] = useState<AuditRow[]>([]);
   const [names, setNames] = useState<Map<string, string>>(new Map());
 
@@ -43,6 +47,7 @@ export default function AtlastGroupScreen() {
     if (!ok) return;
     const { data } = await supabase.from('groups').select('name, currency').eq('id', id).maybeSingle();
     setGroup(data ?? null);
+    loadEcosystem([id]).then((h) => setHealth(h[0] ?? null));
     const rows = await loadGroupAudit(id);
     setAudit(rows);
     const { data: ms } = await supabase
@@ -82,8 +87,8 @@ export default function AtlastGroupScreen() {
         <ThemedText type="subtitle" style={styles.title}>
           {group.name}
         </ThemedText>
-        <View style={styles.tabRow}>
-          {(['rules', 'members', 'audit'] as const).map((k) => {
+        <View style={[styles.tabRow, styles.wrap]}>
+          {(['overview', 'rules', 'members', 'audit'] as const).map((k) => {
             const on = tab === k;
             return (
               <Pressable
@@ -93,14 +98,82 @@ export default function AtlastGroupScreen() {
                 onPress={() => setTab(k)}
                 style={[styles.chip, { backgroundColor: on ? theme.primary : theme.backgroundSelected }]}>
                 <ThemedText type="small" style={{ color: on ? theme.onPrimary : theme.text }}>
-                  {k === 'rules' ? t('Group Rules') : k === 'members' ? t('Members') : t('Audit Log')}
+                  {k === 'overview' ? t('Overview') : k === 'rules' ? t('Group Rules') : k === 'members' ? t('Members') : t('Audit Log')}
                 </ThemedText>
               </Pressable>
             );
           })}
         </View>
       </View>
-      {tab === 'rules' ? (
+      {tab === 'overview' ? (
+        <ScrollView contentContainerStyle={styles.content}>
+          <View style={styles.column}>
+            {!health ? null : (
+              <>
+                <Card style={styles.gap}>
+                  <HealthGauge
+                    score={health.overview.health.score}
+                    tone={health.band.tone}
+                    bandLabel={t(health.band.label)}
+                    caption={t('out of 100')}
+                  />
+                  <Divider />
+                  <ThemedText type="smallBold">{t('What makes up the score')}</ThemedText>
+                  <BarList
+                    max={100}
+                    items={health.overview.health.parts.map((p) => ({
+                      key: p.key,
+                      label: p.detail ? `${t(p.label)} (${p.detail})` : t(p.label),
+                      value: p.value,
+                      display: `${p.value}%`,
+                    }))}
+                  />
+                </Card>
+                <Card style={styles.gap}>
+                  <ThemedText type="smallBold">{t('Warning signs')}</ThemedText>
+                  {health.flags.length === 0 ? (
+                    <ThemedText type="small" themeColor="textSecondary">
+                      {t('Nothing to follow up right now.')}
+                    </ThemedText>
+                  ) : (
+                    health.flags.map((f) => (
+                      <View key={f.key} style={styles.flagRow}>
+                        <Pill label={f.tone === 'bad' ? t('Act now') : t('Check')} tone={f.tone} />
+                        <ThemedText type="small" style={styles.flex}>
+                          {t(f.text, f.vars)}
+                        </ThemedText>
+                      </View>
+                    ))
+                  )}
+                </Card>
+                <Card style={styles.gap}>
+                  {[
+                    [t('Members'), String(health.overview.members)],
+                    [t('Total Savings'), `${health.currency} ${Math.round(health.overview.savings).toLocaleString()}`],
+                    [t('Money held'), `${health.currency} ${Math.round(health.overview.cash).toLocaleString()}`],
+                    [t('Active loans'), String(health.overview.activeLoans)],
+                    [t('Still owed on loans'), `${health.currency} ${Math.round(health.overview.activeLoansOwed).toLocaleString()}`],
+                    [
+                      t('Last cash count'),
+                      health.lastCashCount ? formatDateTime(health.lastCashCount.at) : t('Never'),
+                    ],
+                  ].map(([label, value], i) => (
+                    <View key={label}>
+                      {i > 0 ? <Divider /> : null}
+                      <View style={styles.flagRow}>
+                        <ThemedText type="small" themeColor="textSecondary" style={styles.flex}>
+                          {label}
+                        </ThemedText>
+                        <ThemedText type="smallBold">{value}</ThemedText>
+                      </View>
+                    </View>
+                  ))}
+                </Card>
+              </>
+            )}
+          </View>
+        </ScrollView>
+      ) : tab === 'rules' ? (
         <GroupRulesView groupId={id} currency={group.currency} />
       ) : tab === 'members' ? (
         <ScrollView contentContainerStyle={styles.content}>
@@ -176,7 +249,10 @@ const styles = StyleSheet.create({
   tabs: { paddingHorizontal: Spacing.four, paddingTop: Spacing.three },
   title: { fontSize: 20, lineHeight: 26 },
   tabRow: { flexDirection: 'row', gap: Spacing.two },
+  wrap: { flexWrap: 'wrap' },
   chip: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.one + 2, borderRadius: 999 },
   auditRow: { gap: 2, paddingVertical: Spacing.two },
+  gap: { gap: Spacing.two },
+  flagRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.one },
   memberRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.two },
 });

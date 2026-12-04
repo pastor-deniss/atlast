@@ -175,11 +175,13 @@ export function Divider() {
 /** A small rounded status label, e.g. "Active". */
 export function Pill({ label, tone = 'neutral' }: { label: string; tone?: 'neutral' | 'good' | 'warn' | 'bad' }) {
   const theme = useTheme();
+  // Dark mode needs lighter amber/red text to stay readable on dark green.
+  const dark = useColorScheme() === 'dark';
   const colors = {
     neutral: { bg: theme.backgroundSelected, fg: theme.text },
     good: { bg: 'rgba(34, 197, 94, 0.15)', fg: theme.primary },
-    warn: { bg: 'rgba(245, 158, 11, 0.18)', fg: '#B45309' },
-    bad: { bg: 'rgba(220, 38, 38, 0.12)', fg: Brand.danger },
+    warn: { bg: 'rgba(245, 158, 11, 0.18)', fg: dark ? '#FBBF24' : '#B45309' },
+    bad: { bg: 'rgba(220, 38, 38, 0.12)', fg: dark ? '#F87171' : Brand.danger },
   }[tone];
   return (
     <View style={[styles.pill, { backgroundColor: colors.bg }]}>
