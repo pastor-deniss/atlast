@@ -68,7 +68,7 @@ function toRules(r: Record<string, unknown>): Rules {
 }
 
 export async function loadGroupRules(groupId: string, me: string): Promise<GroupRulesState | null> {
-  const [groupRes, changesRes, meRes, roleRes] = await Promise.all([
+  const [groupRes, changesRes, meRes, roleRes, stewardRes] = await Promise.all([
     supabase
       .from('groups')
       .select(
@@ -79,6 +79,7 @@ export async function loadGroupRules(groupId: string, me: string): Promise<Group
     supabase.from('group_rule_changes').select('*').eq('group_id', groupId).order('created_at', { ascending: false }).limit(20),
     supabase.from('profiles').select('is_system_admin').eq('id', me).maybeSingle(),
     supabase.from('memberships').select('role').eq('group_id', groupId).eq('user_id', me).eq('status', 'active').maybeSingle(),
+    supabase.from('atlast_steward_groups').select('group_id').eq('group_id', groupId).eq('steward_id', me).maybeSingle(),
   ]);
   if (!groupRes.data) return null;
   const now = Date.now();
@@ -112,7 +113,8 @@ export async function loadGroupRules(groupId: string, me: string): Promise<Group
         { choice: v.choice, voted_at: v.voted_at },
       ])
     ),
-    isAtlastAdmin: Boolean(meRes.data?.is_system_admin),
+    // AtLast rule controls: the owner, or this group's Steward.
+    isAtlastAdmin: Boolean(meRes.data?.is_system_admin) || Boolean(stewardRes.data),
     myRole: roleRes.data?.role ?? null,
   };
 }
@@ -156,10 +158,13 @@ export const CHANGE_STATUS_TONE: Record<ChangeStatus, 'neutral' | 'good' | 'warn
   cancelled: 'neutral',
 };
 
-/** Is the signed-in person the AtLast admin? */
+/** Is the signed-in person on the AtLast team (owner, Steward or Support)? Shows the Console. */
 export async function fetchIsAtlastAdmin(me: string): Promise<boolean> {
-  const { data } = await supabase.from('profiles').select('is_system_admin').eq('id', me).maybeSingle();
-  return Boolean(data?.is_system_admin);
+  const [{ data }, { data: staff }] = await Promise.all([
+    supabase.from('profiles').select('is_system_admin').eq('id', me).maybeSingle(),
+    supabase.from('atlast_staff').select('role').eq('user_id', me).maybeSingle(),
+  ]);
+  return Boolean(data?.is_system_admin) || Boolean(staff);
 }
 
 export type ConsoleGroup = {

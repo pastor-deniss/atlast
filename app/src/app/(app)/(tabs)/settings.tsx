@@ -117,7 +117,7 @@ export default function MoreScreen() {
           <MenuRow
             iconName={icon('globe', 'public')}
             title={t('AtLast Console')}
-            subtitle={t('Oversee every group: lock rules, run votes, read audit logs')}
+            subtitle={t('AtLast team: oversee groups, rules, votes and records')}
             onPress={() => router.push('/(app)/atlast')}
           />
         </Card>

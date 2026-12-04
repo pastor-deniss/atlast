@@ -5,30 +5,41 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Card, Chevron, icon, Pill } from '@/components/ui/screen';
+import { Card, Chevron, icon, MenuRow, Pill } from '@/components/ui/screen';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useSession } from '@/lib/auth/session-context';
-import { fetchIsAtlastAdmin, loadConsoleGroups, type ConsoleGroup } from '@/lib/group-rules';
+import { ATLAST_ROLE_LABEL, canOversee, fetchAtlastAccess, loadTeam, type AtlastAccess } from '@/lib/atlast-staff';
+import { loadConsoleGroups, type ConsoleGroup } from '@/lib/group-rules';
 import { useT } from '@/lib/i18n';
 
-// AtLast console: every group, for the AtLast admin, with no membership
-// needed. Shows each group's lock status and any rule change waiting on
+// AtLast console, for the AtLast team, with no membership needed: the owner
+// and Support see every group, a Steward the groups assigned to them. Shows
+// each group's lock status, its Steward, and any rule change waiting on
 // AtLast (to open the vote, or to decide once a third of members said yes).
 export default function AtlastConsoleScreen() {
   const t = useT();
   const theme = useTheme();
   const router = useRouter();
   const { session } = useSession();
-  const [allowed, setAllowed] = useState<boolean | null>(null);
+  const [access, setAccess] = useState<AtlastAccess | null>(null);
   const [groups, setGroups] = useState<ConsoleGroup[]>([]);
+  const [stewardName, setStewardName] = useState<Map<string, string>>(new Map());
 
   const load = useCallback(async () => {
     if (!session) return;
-    const ok = await fetchIsAtlastAdmin(session.user.id);
-    setAllowed(ok);
-    if (ok) setGroups(await loadConsoleGroups());
+    const a = await fetchAtlastAccess(session.user.id);
+    setAccess(a);
+    if (!a.role) return;
+    const all = await loadConsoleGroups();
+    setGroups(all.filter((g) => canOversee(a, g.id)));
+    if (a.role === 'owner') {
+      const { staff, stewardByGroup } = await loadTeam();
+      const nameOf = new Map(staff.map((s) => [s.user_id, s.name]));
+      setStewardName(new Map([...stewardByGroup].map(([gid, sid]) => [gid, nameOf.get(sid) ?? ''])));
+    }
   }, [session]);
+  const allowed = access === null ? null : access.role !== null;
 
   useFocusEffect(
     useCallback(() => {
@@ -54,9 +65,29 @@ export default function AtlastConsoleScreen() {
     <ThemedView style={styles.flex}>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.column}>
+          <Pill label={t(ATLAST_ROLE_LABEL[access!.role!])} tone="good" />
           <ThemedText type="small" themeColor="textSecondary">
-            {t('You oversee every group here without being a member. Open a group to enter and lock its rules, run votes on changes and read its audit log.')}
+            {access!.role === 'owner'
+              ? t('You oversee every group here without being a member. Open a group to enter and lock its rules, run votes on changes and read its audit log.')
+              : access!.role === 'steward'
+                ? t('These are the groups you look after. Open one to lock its rules, run votes on changes, read its records and give access codes.')
+                : t('You can read every group and give access codes. Rule changes are for the Steward of each group.')}
           </ThemedText>
+          {access!.role === 'owner' ? (
+            <Card>
+              <MenuRow
+                iconName={icon('person.3', 'groups')}
+                title={t('AtLast Team')}
+                subtitle={t('Add Stewards and Support, and choose who looks after each group')}
+                onPress={() => router.push('/(app)/atlast/team')}
+              />
+            </Card>
+          ) : null}
+          {groups.length === 0 ? (
+            <ThemedText type="default" themeColor="textSecondary">
+              {t('No groups assigned to you yet.')}
+            </ThemedText>
+          ) : null}
           {groups.map((g) => (
             <Pressable
               key={g.id}
@@ -75,6 +106,11 @@ export default function AtlastConsoleScreen() {
                     <ThemedText type="small" themeColor="textSecondary">
                       {t('{count} members', { count: g.members })} · {g.lockedAt ? t('Rules locked') : t('Rules not locked')}
                     </ThemedText>
+                    {access!.role === 'owner' ? (
+                      <ThemedText type="small" themeColor="textSecondary">
+                        {stewardName.get(g.id) ? t('Steward: {name}', { name: stewardName.get(g.id)! }) : t('No Steward yet')}
+                      </ThemedText>
+                    ) : null}
                   </View>
                   <Chevron />
                 </View>

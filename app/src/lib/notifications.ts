@@ -148,6 +148,14 @@ export function describe(n: AppNotification, t: Translate): { title: string; bod
       return { title: t('Rule change approved'), body: t('The new rules of {group} are now in force.', { group }) };
     case 'rule_change.rejected':
       return { title: t('Rule change rejected'), body: String(p.reason ?? '') };
+    case 'atlast.staff_role':
+      return p.role === 'steward'
+        ? { title: t('You are now an AtLast Steward'), body: t('You look after the groups the owner assigns to you. Open the AtLast Console from More.') }
+        : p.role === 'support'
+          ? { title: t('You are now AtLast Support'), body: t('You can read every group and give access codes. Open the AtLast Console from More.') }
+          : { title: t('AtLast team role ended'), body: t('You are no longer on the AtLast team.') };
+    case 'atlast.steward_assigned':
+      return { title: t('New group to look after'), body: t('You are now the AtLast Steward of {group}.', { group }) };
     case 'access.reset_issued':
       return {
         title: t('PIN reset code made for you'),
@@ -197,6 +205,12 @@ export function destination(n: AppNotification): Href | null {
         : '/(app)/group-dashboard';
     case 'spend':
       return { pathname: '/(app)/spending/[id]', params: { id } };
+    case 'atlast':
+      return n.kind === 'atlast.steward_assigned'
+        ? { pathname: '/(app)/atlast/group/[id]', params: { id } }
+        : n.params?.role
+          ? '/(app)/atlast'
+          : null;
     default:
       return null;
   }

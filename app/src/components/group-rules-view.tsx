@@ -85,7 +85,8 @@ export function GroupRulesView({ groupId, currency }: { groupId: string; currenc
 
   if (!state || !draft) return <ThemedView style={styles.flex} />;
 
-  const atlast = state.isAtlastAdmin && !isGroupAdmin;
+  // A group's own officers never act as AtLast for it (the server refuses too).
+  const atlast = state.isAtlastAdmin && !isGroupAdmin && state.myRole !== 'treasurer';
   const locked = state.lockedAt !== null;
   const open = state.changes.find((c) => c.status === 'proposed' || c.status === 'voting') ?? null;
   const past = state.changes.filter((c) => c !== open);

@@ -6,6 +6,8 @@ Community-finance mobile+web app. A digital operating system for savings groups:
 
 **User** — a person with an account (phone-based identity, no formal KYC in V1).
 
+**AtLast Team** — the people who oversee groups from outside them (decided 2026-12-04). The **Owner** (Founder; `profiles.is_system_admin`) can do everything and is the only one who adds or removes staff and assigns Stewards. A **Steward** looks after the groups assigned to them (one Steward per group): reads all of a group's records, locks its rules, runs and decides rule-change votes, and gives access codes there. **Support** reads every group and gives access codes in any group, but cannot change rules. Nobody acts as AtLast in a group where they are the Group Admin or Treasurer. Staff changes are audited and notify the person. New staff get a group-less invite code from the Owner.
+
 **Access Code** — how a person proves who they are without SMS (decided 2026-12-04). Users sign in with phone number + a 6-digit PIN. There is no open sign-up: a Group Admin or the Treasurer (or the AtLast admin) gives a one-time 8-character code in person, valid 48 hours — an *invite* (creates the account and files a pending membership application, still decided by a Governance vote) or a *reset* (sets a new PIN, signs the account out elsewhere, notifies the member and the other officers). Nobody can issue a code for themselves. 5 wrong PINs lock a number for 15 minutes. The PIN is never stored; the Auth password is derived from it server-side (`pin-auth` Edge Function).
 
 **Profile** — a User's display info (name, photo) plus their derived reputation data (used for loan-reviewer eligibility).

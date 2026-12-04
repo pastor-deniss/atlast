@@ -17,15 +17,26 @@ import { COUNTRIES, isValidE164, toE164, type CountryCode } from '@/lib/phone';
 import { codeMessage, issueAccessCode, type IssuedCode } from '@/lib/pin-auth';
 import { shareApp } from '@/lib/share-app';
 
-// Group Admin / Treasurer: give someone a one-time code (valid 48 hours).
+// Group Admin / Treasurer / AtLast staff: give someone a one-time code (valid 48 hours).
 //   ?member=<id>&name=<name>  a PIN reset code for that member
 //   no params                 an invite for a new person (name + phone)
+//   &group=<id>&groupName=..  for AtLast staff, who are not in the group
+//   ?staff=1                  owner: an invite with no group, for a new team member
 // The code is shown once; it is handed over in person (or shared).
 export default function AccessCodeScreen() {
-  const { member, name } = useLocalSearchParams<{ member?: string; name?: string }>();
-  const { group } = useMembership();
+  const params = useLocalSearchParams<{ member?: string; name?: string; group?: string; groupName?: string; staff?: string }>();
+  const { member, name } = params;
+  const { group: myGroup } = useMembership();
   const t = useT();
   const isReset = !!member;
+  const isStaffInvite = params.staff === '1';
+  const group = isStaffInvite
+    ? null
+    : params.group
+      ? { id: params.group, name: params.groupName ?? '' }
+      : myGroup
+        ? { id: myGroup.id, name: myGroup.name }
+        : null;
 
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
@@ -40,7 +51,7 @@ export default function AccessCodeScreen() {
   const phone = toE164(country.dialCode, localNumber);
 
   async function handleIssue() {
-    if (!group) return;
+    if (!group && !isStaffInvite) return;
     setError(null);
     if (!isReset) {
       if (!firstName.trim() || !lastName.trim()) return setError('Enter their first and last name.');
@@ -49,8 +60,8 @@ export default function AccessCodeScreen() {
     setBusy(true);
     const result = await issueAccessCode(
       isReset
-        ? { group_id: group.id, user_id: member! }
-        : { group_id: group.id, phone, first_name: firstName.trim(), last_name: lastName.trim() }
+        ? { group_id: group!.id, user_id: member! }
+        : { group_id: group?.id ?? null, phone, first_name: firstName.trim(), last_name: lastName.trim() }
     );
     setBusy(false);
     if (result.error || !result.data) setError(result.error ?? 'Something went wrong. Please try again.');
@@ -82,7 +93,7 @@ export default function AccessCodeScreen() {
             <ThemedText type="default" themeColor="textSecondary">
               {t('Give this code to {name} yourself, best in person. They open AtLast, tap "I have a code", enter their phone number and this code, and choose their PIN.', { name: issued.name })}
             </ThemedText>
-            {issued.kind === 'invite' ? (
+            {issued.kind === 'invite' && !isStaffInvite ? (
               <ThemedText type="small" themeColor="textSecondary">
                 {t('Their account will apply to join the group. Admission still goes to a member vote.')}
               </ThemedText>
@@ -116,7 +127,9 @@ export default function AccessCodeScreen() {
           ) : (
             <>
               <ThemedText type="default" themeColor="textSecondary">
-                {t('Invite a new person to AtLast. They get an account and apply to join {group}; members still vote on admitting them.', { group: group?.name ?? '' })}
+                {isStaffInvite
+                  ? t('Invite a new AtLast team member. They get an account without joining any group; then add them on the Team screen.')
+                  : t('Invite a new person to AtLast. They get an account and apply to join {group}; members still vote on admitting them.', { group: group?.name ?? '' })}
               </ThemedText>
               <TextField label={t('First Name')} value={firstName} onChangeText={setFirstName} />
               <TextField label={t('Last Name')} value={lastName} onChangeText={setLastName} />
