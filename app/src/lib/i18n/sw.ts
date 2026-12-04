@@ -1100,4 +1100,7 @@ export const sw: Record<string, string> = {
   "The AtLast owner cannot also be a Group Admin.": "Mmiliki wa AtLast hawezi pia kuwa Msimamizi wa Kikundi.",
   "This person is the AtLast Steward of this group, so they cannot be its Group Admin.": "Mtu huyu ndiye Msimamizi wa AtLast wa kikundi hiki, hivyo hawezi kuwa Msimamizi wake wa Kikundi.",
   "1 member": "Mwanachama 1",
+  "This person is a Group Admin or Treasurer. Someone who runs a group cannot also be on the AtLast team.": "Mtu huyu ni Msimamizi wa Kikundi au Mweka Hazina. Anayeongoza kikundi hawezi pia kuwa kwenye timu ya AtLast.",
+  "This person is on the AtLast team, so they cannot be a Treasurer.": "Mtu huyu yuko kwenye timu ya AtLast, hivyo hawezi kuwa Mweka Hazina.",
+  "This person is on the AtLast team, so they cannot be a Group Admin.": "Mtu huyu yuko kwenye timu ya AtLast, hivyo hawezi kuwa Msimamizi wa Kikundi.",
 };
