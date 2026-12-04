@@ -13,7 +13,7 @@ import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useSession } from '@/lib/auth/session-context';
 import { formatDateTime } from '@/lib/datetime';
-import { canOversee, fetchAtlastAccess } from '@/lib/atlast-staff';
+import { canOversee, fetchAtlastAccess, groupNeedsFirstAdmin } from '@/lib/atlast-staff';
 import { loadEcosystem, type GroupHealth } from '@/lib/ecosystem';
 import { loadGroupAudit, type AuditRow } from '@/lib/group-rules';
 import { useT } from '@/lib/i18n';
@@ -39,12 +39,15 @@ export default function AtlastGroupScreen() {
   const [health, setHealth] = useState<GroupHealth | null>(null);
   const [audit, setAudit] = useState<AuditRow[]>([]);
   const [names, setNames] = useState<Map<string, string>>(new Map());
+  const [needsAdmin, setNeedsAdmin] = useState(false);
 
   const load = useCallback(async () => {
     if (!session || !id) return;
-    const ok = canOversee(await fetchAtlastAccess(session.user.id), id);
+    const access = await fetchAtlastAccess(session.user.id);
+    const ok = canOversee(access, id);
     setAllowed(ok);
     if (!ok) return;
+    setNeedsAdmin(access.role === 'owner' && (await groupNeedsFirstAdmin(id)));
     const { data } = await supabase.from('groups').select('name, currency').eq('id', id).maybeSingle();
     setGroup(data ?? null);
     loadEcosystem([id]).then((h) => setHealth(h[0] ?? null));
@@ -108,6 +111,16 @@ export default function AtlastGroupScreen() {
       {tab === 'overview' ? (
         <ScrollView contentContainerStyle={styles.content}>
           <View style={styles.column}>
+            {needsAdmin ? (
+              <Card style={styles.needsAdmin}>
+                <Pill label={t('Act now')} tone="bad" />
+                <ThemedText type="default">{t('This group has no Group Admin yet.')}</ThemedText>
+                <Button
+                  title={t('Name the Group Admin')}
+                  onPress={() => router.push({ pathname: '/(app)/atlast/new-group', params: { group: id, name: group.name } })}
+                />
+              </Card>
+            ) : null}
             {!health ? null : (
               <>
                 <Card style={styles.gap}>
@@ -242,6 +255,7 @@ export default function AtlastGroupScreen() {
 }
 
 const styles = StyleSheet.create({
+  needsAdmin: { gap: Spacing.two, alignItems: 'flex-start' },
   flex: { flex: 1 },
   center: { alignItems: 'center', justifyContent: 'center', padding: Spacing.four },
   column: { width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center', gap: Spacing.three },

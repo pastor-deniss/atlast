@@ -10,6 +10,12 @@
 //   decide     AtLast admin approves (needs a third of members voting yes) or rejects
 //   set_staff      owner adds/changes/removes a team member: { user_id | phone, role: steward|support|null }
 //   assign_steward owner sets a group's Steward: { group_id, steward_id | null }
+//   create_group   owner creates a group: { name, description, country, currency,
+//                  frequency, contribution_amount, share_value, admin: {...} }
+//   set_first_admin owner names a group's first Group Admin: { group_id, admin: {...} }
+//                  admin = { phone, first_name, last_name }: an existing account
+//                  becomes Group Admin now; a new person gets an invite code.
+// Groups: .scratch/atlast-mvp-spec/group-creation.sql
 // Staff roles: .scratch/atlast-mvp-spec/atlast-staff.sql
 import { withSupabase } from 'jsr:@supabase/server@^1';
 
@@ -28,7 +34,30 @@ type Payload = {
   phone?: string;
   role?: string | null;
   steward_id?: string | null;
+  name?: string;
+  description?: string | null;
+  country?: string;
+  currency?: string;
+  frequency?: string;
+  contribution_amount?: number;
+  share_value?: number;
+  admin?: { phone?: string; first_name?: string; last_name?: string };
 };
+
+// Same one-time code format as pin-auth (no 0/O, 1/I/L).
+const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+function newCode() {
+  const out: string[] = [];
+  while (out.length < 8) {
+    const b = crypto.getRandomValues(new Uint8Array(1))[0];
+    if (b < 248) out.push(CODE_ALPHABET[b % CODE_ALPHABET.length]); // 248 = 8 * 31: no bias
+  }
+  return out.join('');
+}
+async function sha256(text: string) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
 
 const RULE_KEYS = [
   'contribution_amount',
@@ -57,6 +86,53 @@ export default {
       p = await req.json();
     } catch {
       return bad('Invalid JSON body');
+    }
+
+    // The first Group Admin: an existing account now, or an invite code for a new person.
+    // deno-lint-ignore no-explicit-any
+    const firstAdmin = async (groupId: string): Promise<any> => {
+      const phone = String(p.admin?.phone ?? '').replace(/\D/g, '');
+      if (phone.length < 9) return { error: 'Enter the Group Admin\'s phone number.' };
+      const { data: found } = await supabaseAdmin.from('profiles').select('id, first_name, last_name').eq('phone', phone).maybeSingle();
+      if (found) {
+        const { error } = await supabaseAdmin.rpc('set_first_group_admin', { p_owner_id: me, p_group_id: groupId, p_user_id: found.id });
+        if (error) return { error: error.message };
+        return { admin: 'existing', name: `${found.first_name} ${found.last_name}`.trim() };
+      }
+      const code = newCode();
+      const { data, error } = await supabaseAdmin.rpc('issue_group_admin_invite', {
+        p_owner_id: me,
+        p_group_id: groupId,
+        p_phone: phone,
+        p_first_name: p.admin?.first_name ?? null,
+        p_last_name: p.admin?.last_name ?? null,
+        p_code_hash: await sha256(code),
+      });
+      if (error) return { error: error.message };
+      return { admin: 'invited', ...data, code: `${code.slice(0, 4)}-${code.slice(4)}` };
+    };
+
+    if (p.action === 'create_group') {
+      const { data: groupId, error } = await supabaseAdmin.rpc('create_group', {
+        p_owner_id: me,
+        p_name: p.name ?? '',
+        p_description: p.description ?? null,
+        p_country: p.country ?? '',
+        p_currency: ({ TZ: 'TZS', KE: 'KES', UG: 'UGX', RW: 'RWF' } as Record<string, string>)[p.country ?? ''] ?? '',
+        p_frequency: p.frequency ?? '',
+        p_contribution_amount: Number(p.contribution_amount ?? 0),
+        p_share_value: Number(p.share_value ?? 0),
+      });
+      if (error) return bad(error.message);
+      const admin = await firstAdmin(groupId as string);
+      // The group exists either way; if naming the Admin failed, the owner can retry from the group page.
+      return Response.json({ result: { group_id: groupId, ...admin } });
+    }
+    if (p.action === 'set_first_admin') {
+      if (!p.group_id) return bad('group_id is required');
+      const admin = await firstAdmin(p.group_id);
+      if (admin.error) return bad(admin.error);
+      return Response.json({ result: { group_id: p.group_id, ...admin } });
     }
 
     let fn: string;

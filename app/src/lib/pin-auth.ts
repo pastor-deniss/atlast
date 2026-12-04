@@ -63,7 +63,7 @@ export type IssuedCode = { code: string; kind: 'invite' | 'reset'; name: string;
 /** Group Admin / Treasurer: a reset code for a member, or an invite for a new person. */
 export async function issueAccessCode(
   args:
-    | { group_id: string; user_id: string }
+    | { group_id: string | null; user_id: string }
     | { group_id: string | null; phone: string; first_name: string; last_name: string }
 ): Promise<{ data: IssuedCode | null; error: string | null }> {
   const { data, error } = await call({ action: 'issue', ...args });

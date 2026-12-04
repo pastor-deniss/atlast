@@ -1,3 +1,4 @@
+import { functionErrorMessage } from '@/lib/function-error';
 import { oversightAction } from '@/lib/group-rules';
 import { supabase } from '@/lib/supabase';
 
@@ -83,4 +84,49 @@ export function setStaff(args: { user_id?: string; phone?: string; role: 'stewar
 
 export function assignSteward(groupId: string, stewardId: string | null) {
   return oversightAction({ action: 'assign_steward', group_id: groupId, steward_id: stewardId });
+}
+
+// ------------------------------------------------------------ new groups
+
+export type FirstAdminResult =
+  | { admin: 'existing'; name: string }
+  | { admin: 'invited'; code: string; name: string; expires_at: string; kind: 'invite' };
+
+export type NewGroup = {
+  name: string;
+  description: string;
+  country: string;
+  frequency: 'weekly' | 'monthly';
+  contribution_amount: number;
+  share_value: number;
+  admin: { phone: string; first_name: string; last_name: string };
+};
+
+export const CURRENCY_BY_COUNTRY: Record<string, string> = { TZ: 'TZS', KE: 'KES', UG: 'UGX', RW: 'RWF' };
+
+async function consoleCall(body: Record<string, unknown>) {
+  const { data, error } = await supabase.functions.invoke('atlast-oversight', { body });
+  const message = (data as { error?: string } | null)?.error ?? (error ? await functionErrorMessage(error) : null);
+  return { result: (data as { result?: Record<string, unknown> } | null)?.result ?? null, error: message };
+}
+
+/** Owner: create a group and name its first Group Admin. The group can exist even if naming the Admin failed (`result.error`). */
+export async function createGroup(g: NewGroup) {
+  const { result, error } = await consoleCall({ action: 'create_group', ...g });
+  return {
+    groupId: (result?.group_id as string | undefined) ?? null,
+    admin: result && !result.error ? (result as unknown as FirstAdminResult) : null,
+    error: error ?? ((result?.error as string | undefined) ?? null),
+  };
+}
+
+/** Owner: name the first Group Admin of a group that has none. */
+export async function setFirstAdmin(groupId: string, admin: NewGroup['admin']) {
+  const { result, error } = await consoleCall({ action: 'set_first_admin', group_id: groupId, admin });
+  return { admin: result ? (result as unknown as FirstAdminResult) : null, error };
+}
+
+export async function groupNeedsFirstAdmin(groupId: string): Promise<boolean> {
+  const { data } = await supabase.rpc('group_needs_first_admin', { p_group_id: groupId });
+  return Boolean(data);
 }

@@ -101,6 +101,12 @@ export default function AtlastConsoleScreen() {
                 subtitle={t('Add Stewards and Support, and choose who looks after each group')}
                 onPress={() => router.push('/(app)/atlast/team')}
               />
+              <MenuRow
+                iconName={icon('plus.circle', 'add_circle')}
+                title={t('New group')}
+                subtitle={t('Create a group and name its first Group Admin')}
+                onPress={() => router.push('/(app)/atlast/new-group')}
+              />
             </Card>
           ) : null}
           {groups.length > 0 ? (
@@ -136,7 +142,7 @@ export default function AtlastConsoleScreen() {
                   <View style={styles.flex}>
                     <ThemedText type="smallBold">{g.name}</ThemedText>
                     <ThemedText type="small" themeColor="textSecondary">
-                      {t('{count} members', { count: g.members })} · {g.lockedAt ? t('Rules locked') : t('Rules not locked')}
+                      {g.members === 1 ? t('1 member') : t('{count} members', { count: g.members })} · {g.lockedAt ? t('Rules locked') : t('Rules not locked')}
                     </ThemedText>
                     {access!.role === 'owner' ? (
                       <ThemedText type="small" themeColor="textSecondary">

@@ -22,6 +22,7 @@ import { shareApp } from '@/lib/share-app';
 //   no params                 an invite for a new person (name + phone)
 //   &group=<id>&groupName=..  for AtLast staff, who are not in the group
 //   ?staff=1                  owner: an invite with no group, for a new team member
+//   ?staff=1&member=..&name=..  owner: a PIN reset code for a team member (no group)
 // The code is shown once; it is handed over in person (or shared).
 export default function AccessCodeScreen() {
   const params = useLocalSearchParams<{ member?: string; name?: string; group?: string; groupName?: string; staff?: string }>();
@@ -60,7 +61,7 @@ export default function AccessCodeScreen() {
     setBusy(true);
     const result = await issueAccessCode(
       isReset
-        ? { group_id: group!.id, user_id: member! }
+        ? { group_id: group?.id ?? null, user_id: member! }
         : { group_id: group?.id ?? null, phone, first_name: firstName.trim(), last_name: lastName.trim() }
     );
     setBusy(false);
@@ -121,7 +122,9 @@ export default function AccessCodeScreen() {
             <>
               <ThemedText type="subtitle">{name ?? ''}</ThemedText>
               <ThemedText type="default" themeColor="textSecondary">
-                {t('Give a PIN reset code only when the member asks you in person. They and the other officers are told a code was made, and their old PIN stops working once they use it.')}
+                {isStaffInvite
+                  ? t('Give a PIN reset code only when the team member asks you in person. Their old PIN stops working once they use it.')
+                  : t('Give a PIN reset code only when the member asks you in person. They and the other officers are told a code was made, and their old PIN stops working once they use it.')}
               </ThemedText>
             </>
           ) : (

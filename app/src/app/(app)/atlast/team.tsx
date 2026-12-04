@@ -142,6 +142,12 @@ export default function AtlastTeamScreen() {
                         'switch'
                       )}
                       {chip(t('Remove from team'), false, () => run(s.user_id, () => setStaff({ user_id: s.user_id, role: null })), 'remove')}
+                      {chip(
+                        t('PIN reset code'),
+                        false,
+                        () => router.push({ pathname: '/(app)/access-code', params: { staff: '1', member: s.user_id, name: s.name } }),
+                        'reset'
+                      )}
                     </View>
                   </View>
                 </View>
