@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
+import { Button } from '@/components/ui/button';
 import { TextField } from '@/components/ui/text-field';
 import { Card, Screen, ScreenHeader } from '@/components/ui/screen';
 import { Brand, Spacing } from '@/constants/theme';
@@ -10,6 +11,7 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useT } from '@/lib/i18n';
 import { useMembership } from '@/lib/membership-context';
 import { supabase } from '@/lib/supabase';
+import { isMoneyOfficer } from '@/lib/treasury';
 
 type DirectoryEntry = {
   id: string;
@@ -85,6 +87,9 @@ export default function MemberDirectoryScreen() {
           admin={membership?.role === 'group_admin'}
         />
       }>
+      {membership?.status === 'active' && isMoneyOfficer(membership.role) ? (
+        <Button title={t('Invite a new member')} onPress={() => router.push('/(app)/access-code')} />
+      ) : null}
       <TextField placeholder={t('Search members...')} value={query} onChangeText={setQuery} />
 
       {shown.length === 0 ? (

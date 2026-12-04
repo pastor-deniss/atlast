@@ -148,6 +148,16 @@ export function describe(n: AppNotification, t: Translate): { title: string; bod
       return { title: t('Rule change approved'), body: t('The new rules of {group} are now in force.', { group }) };
     case 'rule_change.rejected':
       return { title: t('Rule change rejected'), body: String(p.reason ?? '') };
+    case 'access.reset_issued':
+      return {
+        title: t('PIN reset code made for you'),
+        body: t("{by} made a PIN reset code for your account. If you didn't ask for one, tell your group straight away.", { by: String(p.by ?? '') }),
+      };
+    case 'access.reset_issued_officer':
+      return {
+        title: t('PIN reset code made'),
+        body: t('{by} made a PIN reset code for {member}.', { by: String(p.by ?? ''), member: String(p.member ?? '') }),
+      };
     default:
       return { title: t('Notification'), body: '' };
   }

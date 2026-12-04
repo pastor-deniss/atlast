@@ -6,6 +6,8 @@ Community-finance mobile+web app. A digital operating system for savings groups:
 
 **User** — a person with an account (phone-based identity, no formal KYC in V1).
 
+**Access Code** — how a person proves who they are without SMS (decided 2026-12-04). Users sign in with phone number + a 6-digit PIN. There is no open sign-up: a Group Admin or the Treasurer (or the AtLast admin) gives a one-time 8-character code in person, valid 48 hours — an *invite* (creates the account and files a pending membership application, still decided by a Governance vote) or a *reset* (sets a new PIN, signs the account out elsewhere, notifies the member and the other officers). Nobody can issue a code for themselves. 5 wrong PINs lock a number for 15 minutes. The PIN is never stored; the Auth password is derived from it server-side (`pin-auth` Edge Function).
+
 **Profile** — a User's display info (name, photo) plus their derived reputation data (used for loan-reviewer eligibility).
 
 **Group** — a savings group/community-finance circle. A User can belong to more than one Group (many-to-many via Membership), though V1 builds and tests only the single-group flow for the pilot. V1 has no in-app "create a group" flow — a System Admin creates each Group directly and assigns its first Group Admin.

@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -7,11 +7,12 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/ui/button';
 import { Spacing } from '@/constants/theme';
+import { useSession } from '@/lib/auth/session-context';
 import { formatDateTime } from '@/lib/datetime';
 import { useMembership } from '@/lib/membership-context';
 import { supabase } from '@/lib/supabase';
 import { useT } from '@/lib/i18n';
-import { treasuryAction } from '@/lib/treasury';
+import { isMoneyOfficer, treasuryAction } from '@/lib/treasury';
 
 type ProfileDetail = {
   first_name: string;
@@ -32,6 +33,10 @@ export default function MemberProfileScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const iAmAdmin = mine?.role === 'group_admin' && mine.status === 'active';
+  const router = useRouter();
+  const { session } = useSession();
+  // Officers can give a PIN reset code to anyone but themselves.
+  const canGiveCode = mine?.status === 'active' && isMoneyOfficer(mine.role) && session?.user.id !== id;
 
   const load = useCallback(() => {
     if (!group || !id) return;
@@ -100,6 +105,23 @@ export default function MemberProfileScreen() {
                   {t(error)}
                 </ThemedText>
               ) : null}
+            </View>
+          ) : null}
+          {canGiveCode ? (
+            <View style={styles.action}>
+              <ThemedText type="small" themeColor="textSecondary">
+                {t('Forgot their PIN? Make a one-time reset code and give it to them in person.')}
+              </ThemedText>
+              <Button
+                title={t('Give PIN reset code')}
+                variant="secondary"
+                onPress={() =>
+                  router.push({
+                    pathname: '/(app)/access-code',
+                    params: { member: id, name: `${detail.first_name} ${detail.last_name}` },
+                  })
+                }
+              />
             </View>
           ) : null}
         </ScrollView>

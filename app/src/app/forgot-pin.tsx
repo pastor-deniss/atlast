@@ -5,108 +5,35 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/ui/button';
-import { TextField } from '@/components/ui/text-field';
 import { Spacing } from '@/constants/theme';
 import { useAppLock } from '@/lib/auth/app-lock-context';
-import { useSession } from '@/lib/auth/session-context';
-import { clearPin } from '@/lib/auth/pin';
-import { supabase } from '@/lib/supabase';
+import { signOutAndWipeLocalSecrets } from '@/lib/auth/sign-out';
 import { useT } from '@/lib/i18n';
 
-// Ticket 14, Q3: recovery is phone + OTP re-verification — the same identity
-// factor Supabase Auth already trusts — then straight into Create PIN.
-// No separate recovery infrastructure.
+// No SMS: a forgotten PIN is reset with a one-time code from the Group Admin
+// or Treasurer. Signing out here returns to the welcome screen, where
+// "I have a code" takes the reset code and the new PIN.
 export default function ForgotPinScreen() {
-  const { session } = useSession();
   const { refreshPinExists } = useAppLock();
   const t = useT();
-  const phone = session?.user.phone ? `+${session.user.phone}` : '';
+  const [busy, setBusy] = useState(false);
 
-  const [step, setStep] = useState<'request' | 'verify'>('request');
-  const [code, setCode] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-
-  async function handleSendCode() {
-    setError(null);
-    setSubmitting(true);
-    const { error: otpError } = await supabase.auth.signInWithOtp({
-      phone,
-      options: { shouldCreateUser: false },
-    });
-    setSubmitting(false);
-    if (otpError) {
-      setError(otpError.message);
-      return;
-    }
-    setStep('verify');
-  }
-
-  async function handleVerify() {
-    setError(null);
-    if (code.length !== 6) {
-      setError('Enter the 6-digit code.');
-      return;
-    }
-    setSubmitting(true);
-    const { error: verifyError } = await supabase.auth.verifyOtp({
-      phone,
-      token: code,
-      type: 'sms',
-    });
-    if (verifyError) {
-      setSubmitting(false);
-      setError(verifyError.message);
-      return;
-    }
-
-    // Old PIN invalidated (Q3); pinExists flips false, so the root layout's
-    // guard sends us straight to Create PIN.
-    await clearPin();
+  async function handleHaveCode() {
+    setBusy(true);
+    await signOutAndWipeLocalSecrets();
     await refreshPinExists();
-    setSubmitting(false);
+    setBusy(false);
   }
 
   return (
     <ThemedView style={styles.flex}>
       <SafeAreaView style={styles.flex} edges={['top', 'bottom']}>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={styles.content}>
           <ThemedText type="title">{t('Forgot PIN')}</ThemedText>
-
-          {step === 'request' ? (
-            <>
-              <ThemedText type="default" themeColor="textSecondary">
-                {t("We'll send a verification code to {phone} to confirm it's you.", { phone })}
-              </ThemedText>
-              {error ? (
-                <ThemedText type="small" themeColor="danger">
-                  {t(error)}
-                </ThemedText>
-              ) : null}
-              <Button title={t('Send Code')} onPress={handleSendCode} loading={submitting} />
-            </>
-          ) : (
-            <>
-              <ThemedText type="default" themeColor="textSecondary">
-                {t('Enter the 6-digit code sent to {phone}', { phone })}
-              </ThemedText>
-              <TextField
-                label={t('Verification Code')}
-                value={code}
-                onChangeText={(v) => setCode(v.replace(/\D/g, '').slice(0, 6))}
-                keyboardType="number-pad"
-                maxLength={6}
-                autoFocus
-                style={styles.codeInput}
-              />
-              {error ? (
-                <ThemedText type="small" themeColor="danger">
-                  {t(error)}
-                </ThemedText>
-              ) : null}
-              <Button title={t('Verify')} onPress={handleVerify} loading={submitting} />
-            </>
-          )}
+          <ThemedText type="default" themeColor="textSecondary">
+            {t('Ask your Group Admin or Treasurer for a PIN reset code. When you have it, tap below, then choose "I have a code".')}
+          </ThemedText>
+          <Button title={t('I have a reset code')} onPress={handleHaveCode} loading={busy} />
         </ScrollView>
       </SafeAreaView>
     </ThemedView>
@@ -116,5 +43,4 @@ export default function ForgotPinScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { flexGrow: 1, justifyContent: 'center', padding: Spacing.four, gap: Spacing.three },
-  codeInput: { fontSize: 24, letterSpacing: 8, textAlign: 'center' },
 });

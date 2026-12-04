@@ -33,11 +33,11 @@ export default function WelcomeScreen() {
           </ThemedText>
 
           <View style={styles.actions}>
-            <Button title={t('Create Account')} onPress={() => router.push('/(auth)/create-account')} />
+            <Button title={t('Sign In')} onPress={() => router.push('/(auth)/sign-in')} />
             <Button
-              title={t('Sign In')}
+              title={t('I have a code')}
               variant="secondary"
-              onPress={() => router.push('/(auth)/sign-in')}
+              onPress={() => router.push('/(auth)/activate')}
             />
           </View>
         </ScrollView>

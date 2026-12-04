@@ -11,9 +11,8 @@ export default function AuthLayout() {
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle }}>
       <Stack.Screen name="index" />
-      <Stack.Screen name="create-account" options={{ headerShown: true, title: t('Create Your Account') }} />
       <Stack.Screen name="sign-in" options={{ headerShown: true, title: t('Sign In') }} />
-      <Stack.Screen name="verify-phone" options={{ headerShown: true, title: t('Verify Your Phone') }} />
+      <Stack.Screen name="activate" options={{ headerShown: true, title: t('I have a code') }} />
     </Stack>
   );
 }

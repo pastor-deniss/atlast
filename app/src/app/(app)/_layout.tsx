@@ -82,6 +82,7 @@ export default function AppLayout() {
         <Stack.Screen name="announcements" options={{ headerShown: true, title: t('Announcements') }} />
         <Stack.Screen name="settings/profile" options={{ headerShown: true, title: t('Profile') }} />
         <Stack.Screen name="settings/security" options={{ headerShown: true, title: t('Security') }} />
+        <Stack.Screen name="access-code" options={{ headerShown: true, title: t('Access Code') }} />
       </Stack>
     </MembershipProvider>
   );

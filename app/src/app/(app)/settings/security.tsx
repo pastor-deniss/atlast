@@ -12,11 +12,11 @@ import {
   isBiometricSupported,
   setBiometricEnabled,
 } from '@/lib/auth/biometric';
-import { isWeakPin, setPin, verifyPin } from '@/lib/auth/pin';
 import { useT } from '@/lib/i18n';
+import { changePin, pinProblem } from '@/lib/pin-auth';
 
 export default function SecuritySettingsScreen() {
-const t = useT();
+  const t = useT();
   const [biometricSupported, setBiometricSupported] = useState(false);
   const [biometricOn, setBiometricOn] = useState(false);
 
@@ -44,11 +44,8 @@ const t = useT();
       setError('Enter your current 6-digit PIN.');
       return;
     }
-    const valid = await verifyPin(currentPin);
-    if (!valid) {
-      setError('Incorrect PIN.');
-      return;
-    }
+    // Checked by the server when the new PIN is saved: the PIN is the
+    // sign-in PIN, not only this device's.
     setStage('new');
   }
 
@@ -62,13 +59,22 @@ const t = useT();
       setError('PINs do not match.');
       return;
     }
-    if (isWeakPin(newPin)) {
-      setError('Choose a less predictable PIN.');
+    const problem = pinProblem(newPin);
+    if (problem) {
+      setError(problem);
       return;
     }
     setSubmitting(true);
-    await setPin(newPin);
+    const failure = await changePin(currentPin, newPin);
     setSubmitting(false);
+    if (failure) {
+      setError(failure);
+      if (failure === 'Your current PIN is wrong.') {
+        setStage('current');
+        setCurrentPin('');
+      }
+      return;
+    }
     setMessage('PIN updated.');
     setStage('current');
     setCurrentPin('');
