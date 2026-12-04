@@ -100,6 +100,15 @@ export function describe(n: AppNotification, t: Translate): { title: string; bod
       return { title: t('Your complaint was resolved'), body: subject };
     case 'complaint.rejected':
       return { title: t('Your complaint was not upheld'), body: subject };
+    case 'complaint.escalated':
+      return {
+        title: t('Complaint sent to AtLast'),
+        body: p.group ? `${String(p.group)} • ${name}: ${subject}` : `${name}: ${subject}`,
+      };
+    case 'complaint.escalated_admin':
+      return { title: t('A complaint was sent to AtLast'), body: `${name}: ${subject}` };
+    case 'complaint.atlast_decided':
+      return { title: t('AtLast answered a complaint'), body: `${name}: ${subject}` };
     case 'group.loan_rates_changed':
       return {
         title: t('Loan rates changed'),

@@ -15,6 +15,7 @@ export type FlagKey =
   | 'overdue'
   | 'no_cash_count'
   | 'investigate'
+  | 'complaints_escalated'
   | 'complaints_waiting'
   | 'applications_waiting'
   | 'pin_resets'
@@ -59,9 +60,9 @@ export async function loadEcosystem(groupIds: string[]): Promise<GroupHealth[]> 
     supabase.from('reconciliation_cases').select('group_id').in('group_id', groupIds).eq('status', 'investigate'),
     supabase
       .from('member_complaints')
-      .select('group_id, created_at')
+      .select('group_id, created_at, status')
       .in('group_id', groupIds)
-      .in('status', ['open', 'in_review']),
+      .in('status', ['open', 'in_review', 'escalated']),
     supabase.from('memberships').select('id, group_id, applied_at').in('group_id', groupIds).eq('status', 'pending'),
     supabase
       .from('audit_events')
@@ -96,10 +97,10 @@ export async function loadEcosystem(groupIds: string[]): Promise<GroupHealth[]> 
       });
     }
     if (overview.defaultedLoans > 0) {
-      flags.push({ key: 'defaulted', tone: 'bad', text: '{count} defaulted loans', vars: { count: overview.defaultedLoans } });
+      flags.push({ key: 'defaulted', tone: 'bad', text: overview.defaultedLoans === 1 ? '1 defaulted loan' : '{count} defaulted loans', vars: { count: overview.defaultedLoans } });
     }
     if (overview.overdueLoans > 0) {
-      flags.push({ key: 'overdue', tone: 'warn', text: '{count} overdue loans', vars: { count: overview.overdueLoans } });
+      flags.push({ key: 'overdue', tone: 'warn', text: overview.overdueLoans === 1 ? '1 overdue loan' : '{count} overdue loans', vars: { count: overview.overdueLoans } });
     }
     if (!lastCashCount || now - new Date(lastCashCount.at).getTime() > CASH_COUNT_DAYS * DAY) {
       flags.push({
@@ -111,16 +112,25 @@ export async function loadEcosystem(groupIds: string[]): Promise<GroupHealth[]> 
     }
     const investigate = (casesRes.data ?? []).filter((c) => c.group_id === g.id).length;
     if (investigate > 0) {
-      flags.push({ key: 'investigate', tone: 'warn', text: '{count} payments to investigate', vars: { count: investigate } });
+      flags.push({ key: 'investigate', tone: 'warn', text: investigate === 1 ? '1 payment to investigate' : '{count} payments to investigate', vars: { count: investigate } });
+    }
+    const escalated = (complaintsRes.data ?? []).filter((c) => c.group_id === g.id && c.status === 'escalated').length;
+    if (escalated > 0) {
+      flags.push({
+        key: 'complaints_escalated',
+        tone: 'bad',
+        text: escalated === 1 ? '1 complaint sent to AtLast' : '{count} complaints sent to AtLast',
+        vars: { count: escalated },
+      });
     }
     const oldComplaints = (complaintsRes.data ?? []).filter(
-      (c) => c.group_id === g.id && now - new Date(c.created_at).getTime() > COMPLAINT_DAYS * DAY
+      (c) => c.group_id === g.id && c.status !== 'escalated' && now - new Date(c.created_at).getTime() > COMPLAINT_DAYS * DAY
     ).length;
     if (oldComplaints > 0) {
       flags.push({
         key: 'complaints_waiting',
         tone: 'warn',
-        text: '{count} complaints waiting over {days} days',
+        text: oldComplaints === 1 ? '1 complaint waiting over {days} days' : '{count} complaints waiting over {days} days',
         vars: { count: oldComplaints, days: COMPLAINT_DAYS },
       });
     }
@@ -131,7 +141,7 @@ export async function loadEcosystem(groupIds: string[]): Promise<GroupHealth[]> 
       flags.push({
         key: 'applications_waiting',
         tone: 'warn',
-        text: '{count} applications waiting over {days} days',
+        text: stuck === 1 ? '1 application waiting over {days} days' : '{count} applications waiting over {days} days',
         vars: { count: stuck, days: APPLICATION_DAYS },
       });
     }

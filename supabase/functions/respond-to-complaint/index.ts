@@ -5,10 +5,14 @@
 // own complaint.
 import { withSupabase } from 'jsr:@supabase/server@^1';
 
+// Also: { action: 'escalate', complaint_id, reason }: the member who filed it
+// sends it to the AtLast team (escalate_member_complaint checks when allowed).
 interface Payload {
+  action?: 'escalate';
   complaint_id: string;
   status: 'in_review' | 'resolved' | 'rejected';
   response?: string;
+  reason?: string;
 }
 
 export default {
@@ -22,8 +26,19 @@ export default {
       return Response.json({ error: 'Invalid JSON body' }, { status: 400 });
     }
 
-    const response = (payload.response ?? '').trim();
     if (!payload.complaint_id) return Response.json({ error: 'complaint_id is required' }, { status: 400 });
+    if (payload.action === 'escalate') {
+      const reason = (payload.reason ?? '').trim();
+      if (reason.length > 2000) return Response.json({ error: 'Keep the reason to 2000 characters.' }, { status: 400 });
+      const { data: complaint, error } = await supabaseAdmin.rpc('escalate_member_complaint', {
+        p_complaint_id: payload.complaint_id,
+        p_member_id: userClaims!.id,
+        p_reason: reason,
+      });
+      if (error) return Response.json({ error: error.message }, { status: 400 });
+      return Response.json({ complaint });
+    }
+    const response = (payload.response ?? '').trim();
     if (!['in_review', 'resolved', 'rejected'].includes(payload.status)) {
       return Response.json({ error: 'Invalid status.' }, { status: 400 });
     }

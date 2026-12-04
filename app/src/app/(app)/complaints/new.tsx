@@ -118,6 +118,11 @@ export default function NewComplaintScreen() {
                 </Pressable>
               ))}
             </View>
+            {category === 'about_officer' ? (
+              <ThemedText type="small" themeColor="textSecondary">
+                {t('A complaint about your Group Admin or Treasurer goes straight to the AtLast team. Group Admins cannot see it.')}
+              </ThemedText>
+            ) : null}
           </Card>
 
           {transactions.length > 0 ? (

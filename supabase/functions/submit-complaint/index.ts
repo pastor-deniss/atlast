@@ -1,8 +1,9 @@
 // submitComplaint. Any active member files a complaint about their own
-// records; it is visible only to them and the group's admins.
+// records; it is visible only to them and the group's admins. A complaint
+// 'about_officer' goes straight to AtLast and Group Admins cannot see it.
 import { withSupabase } from 'jsr:@supabase/server@^1';
 
-const CATEGORIES = ['missing_contribution', 'wrong_amount', 'loan', 'other'];
+const CATEGORIES = ['missing_contribution', 'wrong_amount', 'loan', 'about_officer', 'other'];
 
 interface Payload {
   group_id: string;

@@ -10,9 +10,13 @@ import { TextField } from '@/components/ui/text-field';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { formatDateTime } from '@/lib/datetime';
 import { useSession } from '@/lib/auth/session-context';
+import { canManageRules, fetchAtlastAccess } from '@/lib/atlast-staff';
 import {
   CATEGORY_LABELS,
   COMPLAINT_COLUMNS,
+  decideComplaint,
+  escalateComplaint,
+  escalationState,
   STATUS_LABELS,
   STATUS_TONES,
   type Complaint,
@@ -49,6 +53,13 @@ export default function ComplaintDetailScreen() {
   const [response, setResponse] = useState('');
   const [busy, setBusy] = useState<ComplaintStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [atlastName, setAtlastName] = useState('');
+  const [currency, setCurrency] = useState('');
+  const [canDecideAsAtlast, setCanDecideAsAtlast] = useState(false);
+  const [reason, setReason] = useState('');
+  const [decision, setDecision] = useState('');
+  const [atlastBusy, setAtlastBusy] = useState<'escalate' | 'upheld' | 'not_upheld' | null>(null);
+  const [atlastError, setAtlastError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -57,11 +68,28 @@ export default function ComplaintDetailScreen() {
     setComplaint(c);
     if (!c) return;
 
-    const ids = [c.member_id, c.responded_by].filter((v): v is string => !!v);
+    const ids = [c.member_id, c.responded_by, c.atlast_by].filter((v): v is string => !!v);
     const { data: profiles } = await supabase.from('profiles_public').select('id, first_name, last_name').in('id', ids);
     const nameById = new Map((profiles ?? []).map((p) => [p.id, `${p.first_name} ${p.last_name}`.trim()]));
     setMemberName(nameById.get(c.member_id) ?? '');
     setResponderName(c.responded_by ? (nameById.get(c.responded_by) ?? '') : '');
+    setAtlastName(c.atlast_by ? (nameById.get(c.atlast_by) ?? '') : '');
+    const { data: g } = await supabase.from('groups').select('currency').eq('id', c.group_id).maybeSingle();
+    setCurrency(g?.currency ?? '');
+    // AtLast's final answer: the group's Steward or the owner, never one of the group's own officers.
+    if (session && c.status === 'escalated' && c.member_id !== session.user.id) {
+      const access = await fetchAtlastAccess(session.user.id);
+      const { data: mine } = await supabase
+        .from('memberships')
+        .select('role')
+        .eq('group_id', c.group_id)
+        .eq('user_id', session.user.id)
+        .eq('status', 'active')
+        .maybeSingle();
+      setCanDecideAsAtlast(canManageRules(access, c.group_id) && !['group_admin', 'treasurer'].includes(mine?.role ?? ''));
+    } else {
+      setCanDecideAsAtlast(false);
+    }
 
     if (c.transaction_id) {
       const { data: txRow } = await supabase
@@ -73,7 +101,7 @@ export default function ComplaintDetailScreen() {
     } else {
       setTx(null);
     }
-  }, [id]);
+  }, [id, session]);
 
   useFocusEffect(
     useCallback(() => {
@@ -83,10 +111,35 @@ export default function ComplaintDetailScreen() {
 
   if (!complaint) return null;
 
-  const isAdmin = membership?.role === 'group_admin' && membership.status === 'active';
+  const isAdmin =
+    membership?.role === 'group_admin' && membership.status === 'active' && membership.group_id === complaint.group_id;
   const isMine = complaint.member_id === session?.user.id;
   const isClosed = complaint.status === 'resolved' || complaint.status === 'rejected';
-  const canRespond = isAdmin && !isMine && !isClosed;
+  const withAtlast = complaint.status === 'escalated';
+  const canRespond = isAdmin && !isMine && !isClosed && !withAtlast && complaint.category !== 'about_officer';
+  const escalation = isMine ? escalationState(complaint, isAdmin) : null;
+
+  async function escalate() {
+    setAtlastError(null);
+    if (!reason.trim()) return setAtlastError('Say why you are sending it to AtLast.');
+    setAtlastBusy('escalate');
+    const message = await escalateComplaint(complaint!.id, reason.trim());
+    setAtlastBusy(null);
+    if (message) return setAtlastError(message);
+    setReason('');
+    await load();
+  }
+
+  async function decide(upheld: boolean) {
+    setAtlastError(null);
+    if (!decision.trim()) return setAtlastError('Write your answer to the member.');
+    setAtlastBusy(upheld ? 'upheld' : 'not_upheld');
+    const message = await decideComplaint(complaint!.id, upheld, decision.trim());
+    setAtlastBusy(null);
+    if (message) return setAtlastError(message);
+    setDecision('');
+    await load();
+  }
 
   async function respond(status: Exclude<ComplaintStatus, 'open'>) {
     setError(null);
@@ -140,7 +193,7 @@ export default function ComplaintDetailScreen() {
                   </ThemedText>
                 </View>
                 <ThemedText type="smallBold">
-                  {group?.currency} {Math.abs(Number(tx.amount)).toLocaleString()}
+                  {currency || group?.currency} {Math.abs(Number(tx.amount)).toLocaleString()}
                 </ThemedText>
               </View>
               {isAdmin ? (
@@ -167,7 +220,7 @@ export default function ComplaintDetailScreen() {
               </ThemedText>
               <ThemedText type="default">{complaint.admin_response}</ThemedText>
             </Card>
-          ) : !isClosed && !canRespond ? (
+          ) : !isClosed && !canRespond && !withAtlast ? (
             <ThemedText type="small" themeColor="textSecondary" style={styles.center}>
               {complaint.status === 'in_review'
                 ? t('A Group Admin is looking into this.')
@@ -175,7 +228,102 @@ export default function ComplaintDetailScreen() {
             </ThemedText>
           ) : null}
 
-          {isAdmin && isMine && !isClosed ? (
+          {complaint.escalated_at ? (
+            <Card>
+              <ThemedText type="small" themeColor="textSecondary">
+                {t('Sent to the AtLast team')} • {formatDateTime(complaint.escalated_at)}
+              </ThemedText>
+              {complaint.escalation_reason ? <ThemedText type="default">{complaint.escalation_reason}</ThemedText> : null}
+              {withAtlast && !canDecideAsAtlast ? (
+                <ThemedText type="small" themeColor="textSecondary">
+                  {t('The AtLast team will look into it and answer. Their answer is final.')}
+                </ThemedText>
+              ) : null}
+            </Card>
+          ) : null}
+
+          {complaint.atlast_response ? (
+            <Card>
+              <Pill
+                label={complaint.status === 'resolved' ? t('Upheld by AtLast') : t('Not upheld by AtLast')}
+                tone={complaint.status === 'resolved' ? 'good' : 'bad'}
+              />
+              <ThemedText type="small" themeColor="textSecondary">
+                {t('Answer from AtLast ({name})', { name: atlastName || t('AtLast team') })}
+                {complaint.atlast_at ? ` • ${formatDateTime(complaint.atlast_at)}` : ''}
+              </ThemedText>
+              <ThemedText type="default">{complaint.atlast_response}</ThemedText>
+            </Card>
+          ) : null}
+
+          {escalation?.can ? (
+            <Card>
+              <ThemedText type="smallBold" style={styles.heading}>
+                {t('Send to the AtLast team')}
+              </ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                {escalation.why === 'disagree'
+                  ? t('Not happy with the answer? The AtLast team can look at it again. You can do this once.')
+                  : escalation.why === 'officer'
+                    ? t('You are a Group Admin, so the AtLast team answers your complaint. You can do this once.')
+                    : t('Your Group Admin has not answered in 7 days. The AtLast team can look at it. You can do this once.')}
+              </ThemedText>
+              <TextField
+                placeholder={t('Why are you sending it to AtLast?')}
+                value={reason}
+                onChangeText={setReason}
+                maxLength={2000}
+                multiline
+                style={styles.responseInput}
+              />
+              {atlastError ? (
+                <ThemedText type="small" themeColor="danger">
+                  {t(atlastError)}
+                </ThemedText>
+              ) : null}
+              <Button title={t('Send to AtLast')} onPress={escalate} loading={atlastBusy === 'escalate'} disabled={atlastBusy !== null} />
+            </Card>
+          ) : escalation && !escalation.can && escalation.from ? (
+            <ThemedText type="small" themeColor="textSecondary" style={styles.center}>
+              {t('If your Group Admin has not answered by {date}, you can send this to the AtLast team.', {
+                date: formatDateTime(escalation.from.toISOString()),
+              })}
+            </ThemedText>
+          ) : null}
+
+          {canDecideAsAtlast ? (
+            <Card>
+              <ThemedText type="smallBold" style={styles.heading}>
+                {t('AtLast decision')}
+              </ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                {t('Read the complaint, the Group Admin answer and the records first. Your answer goes to the member and is final.')}
+              </ThemedText>
+              <TextField
+                placeholder={t('What you found, and what happens now')}
+                value={decision}
+                onChangeText={setDecision}
+                maxLength={2000}
+                multiline
+                style={styles.responseInput}
+              />
+              {atlastError ? (
+                <ThemedText type="small" themeColor="danger">
+                  {t(atlastError)}
+                </ThemedText>
+              ) : null}
+              <Button title={t('Uphold')} onPress={() => decide(true)} loading={atlastBusy === 'upheld'} disabled={atlastBusy !== null} />
+              <Button
+                title={t('Not Upheld')}
+                variant="danger"
+                onPress={() => decide(false)}
+                loading={atlastBusy === 'not_upheld'}
+                disabled={atlastBusy !== null}
+              />
+            </Card>
+          ) : null}
+
+          {isAdmin && isMine && !isClosed && !withAtlast ? (
             <ThemedText type="small" themeColor="textSecondary" style={styles.center}>
               {t('Another Group Admin must respond to your own complaint.')}
             </ThemedText>

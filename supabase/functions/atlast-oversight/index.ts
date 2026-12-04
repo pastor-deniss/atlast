@@ -10,6 +10,8 @@
 //   decide     AtLast admin approves (needs a third of members voting yes) or rejects
 //   set_staff      owner adds/changes/removes a team member: { user_id | phone, role: steward|support|null }
 //   assign_steward owner sets a group's Steward: { group_id, steward_id | null }
+//   decide_complaint the group's Steward or the owner answers a complaint sent
+//                  to AtLast: { complaint_id, upheld, response }
 //   create_group   owner creates a group: { name, description, country, currency,
 //                  frequency, contribution_amount, share_value, admin: {...} }
 //   set_first_admin owner names a group's first Group Admin: { group_id, admin: {...} }
@@ -34,6 +36,9 @@ type Payload = {
   phone?: string;
   role?: string | null;
   steward_id?: string | null;
+  complaint_id?: string;
+  upheld?: boolean;
+  response?: string;
   name?: string;
   description?: string | null;
   country?: string;
@@ -187,6 +192,11 @@ export default {
         args = { p_owner_id: me, p_user_id: userId, p_role: p.role };
         break;
       }
+      case 'decide_complaint':
+        if (!p.complaint_id) return bad('complaint_id is required');
+        fn = 'decide_escalated_complaint';
+        args = { p_complaint_id: p.complaint_id, p_user_id: me, p_upheld: p.upheld === true, p_response: p.response ?? '' };
+        break;
       case 'assign_steward':
         if (!p.group_id) return bad('group_id is required');
         fn = 'assign_group_steward';

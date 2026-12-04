@@ -63,7 +63,9 @@ export default function ComplaintsScreen() {
   );
 
   const shown = items.filter((c) =>
-    filter === 'active' ? c.status === 'open' || c.status === 'in_review' : c.status === 'resolved' || c.status === 'rejected'
+    filter === 'active'
+      ? c.status === 'open' || c.status === 'in_review' || c.status === 'escalated'
+      : c.status === 'resolved' || c.status === 'rejected'
   );
 
   return (
@@ -73,7 +75,7 @@ export default function ComplaintsScreen() {
           <ThemedText type="default" themeColor="textSecondary">
             {isAdmin
               ? t('Complaints from members of your group. Only you and other Group Admins can see them.')
-              : t('Something wrong with your records? Tell your Group Admin here. Only you and the Group Admins can see your complaints.')}
+              : t('Something wrong with your records? Tell your Group Admin here. If they do not answer in 7 days, or you disagree with their answer, you can send it to the AtLast team.')}
           </ThemedText>
 
           <Button title={`+  ${t('File a Complaint')}`} onPress={() => router.push('/(app)/complaints/new')} />

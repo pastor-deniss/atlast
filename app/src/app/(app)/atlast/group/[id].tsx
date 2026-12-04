@@ -14,13 +14,14 @@ import { useTheme } from '@/hooks/use-theme';
 import { useSession } from '@/lib/auth/session-context';
 import { formatDateTime } from '@/lib/datetime';
 import { canOversee, fetchAtlastAccess, groupNeedsFirstAdmin } from '@/lib/atlast-staff';
+import { CATEGORY_LABELS, COMPLAINT_COLUMNS, STATUS_LABELS, STATUS_TONES, type Complaint } from '@/lib/complaints';
 import { loadEcosystem, type GroupHealth } from '@/lib/ecosystem';
 import { loadGroupAudit, type AuditRow } from '@/lib/group-rules';
 import { useT } from '@/lib/i18n';
 import { fetchNames } from '@/lib/spending';
 import { supabase } from '@/lib/supabase';
 
-type Tab = 'overview' | 'rules' | 'members' | 'audit';
+type Tab = 'overview' | 'complaints' | 'rules' | 'members' | 'audit';
 type MemberRow = { user_id: string; role: string; status: string; name: string };
 
 // One group in the AtLast console: its rules (same view members see, with
@@ -40,6 +41,7 @@ export default function AtlastGroupScreen() {
   const [audit, setAudit] = useState<AuditRow[]>([]);
   const [names, setNames] = useState<Map<string, string>>(new Map());
   const [needsAdmin, setNeedsAdmin] = useState(false);
+  const [complaints, setComplaints] = useState<Complaint[]>([]);
 
   const load = useCallback(async () => {
     if (!session || !id) return;
@@ -51,6 +53,12 @@ export default function AtlastGroupScreen() {
     const { data } = await supabase.from('groups').select('name, currency').eq('id', id).maybeSingle();
     setGroup(data ?? null);
     loadEcosystem([id]).then((h) => setHealth(h[0] ?? null));
+    supabase
+      .from('member_complaints')
+      .select(COMPLAINT_COLUMNS)
+      .eq('group_id', id)
+      .order('created_at', { ascending: false })
+      .then(({ data: cs }) => setComplaints((cs ?? []) as Complaint[]));
     const rows = await loadGroupAudit(id);
     setAudit(rows);
     const { data: ms } = await supabase
@@ -91,7 +99,7 @@ export default function AtlastGroupScreen() {
           {group.name}
         </ThemedText>
         <View style={[styles.tabRow, styles.wrap]}>
-          {(['overview', 'rules', 'members', 'audit'] as const).map((k) => {
+          {(['overview', 'complaints', 'rules', 'members', 'audit'] as const).map((k) => {
             const on = tab === k;
             return (
               <Pressable
@@ -101,7 +109,7 @@ export default function AtlastGroupScreen() {
                 onPress={() => setTab(k)}
                 style={[styles.chip, { backgroundColor: on ? theme.primary : theme.backgroundSelected }]}>
                 <ThemedText type="small" style={{ color: on ? theme.onPrimary : theme.text }}>
-                  {k === 'overview' ? t('Overview') : k === 'rules' ? t('Group Rules') : k === 'members' ? t('Members') : t('Audit Log')}
+                  {k === 'overview' ? t('Overview') : k === 'complaints' ? t('Complaints') : k === 'rules' ? t('Group Rules') : k === 'members' ? t('Members') : t('Audit Log')}
                 </ThemedText>
               </Pressable>
             );
@@ -188,6 +196,43 @@ export default function AtlastGroupScreen() {
         </ScrollView>
       ) : tab === 'rules' ? (
         <GroupRulesView groupId={id} currency={group.currency} />
+      ) : tab === 'complaints' ? (
+        <ScrollView contentContainerStyle={styles.content}>
+          <View style={styles.column}>
+            <ThemedText type="small" themeColor="textSecondary">
+              {t('Complaints sent to AtLast come first. The group Steward, or the owner, gives the final answer.')}
+            </ThemedText>
+            {complaints.length === 0 ? (
+              <ThemedText type="default" themeColor="textSecondary">
+                {t('No complaints in this group.')}
+              </ThemedText>
+            ) : (
+              <Card>
+                {[...complaints]
+                  .sort((a, b) => Number(b.status === 'escalated') - Number(a.status === 'escalated'))
+                  .map((c, i) => (
+                    <View key={c.id}>
+                      {i > 0 ? <Divider /> : null}
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={() => router.push({ pathname: '/(app)/complaints/[id]', params: { id: c.id } })}
+                        style={styles.complaintRow}>
+                        <View style={styles.flex}>
+                          <ThemedText type="smallBold" numberOfLines={2}>
+                            {c.subject}
+                          </ThemedText>
+                          <ThemedText type="small" themeColor="textSecondary">
+                            {names.get(c.member_id) || t('Member')} • {t(CATEGORY_LABELS[c.category])} • {formatDateTime(c.created_at)}
+                          </ThemedText>
+                        </View>
+                        <Pill label={t(STATUS_LABELS[c.status])} tone={c.status === 'escalated' ? 'bad' : STATUS_TONES[c.status]} />
+                      </Pressable>
+                    </View>
+                  ))}
+              </Card>
+            )}
+          </View>
+        </ScrollView>
       ) : tab === 'members' ? (
         <ScrollView contentContainerStyle={styles.content}>
           <View style={styles.column}>
@@ -255,6 +300,7 @@ export default function AtlastGroupScreen() {
 }
 
 const styles = StyleSheet.create({
+  complaintRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.two },
   needsAdmin: { gap: Spacing.two, alignItems: 'flex-start' },
   flex: { flex: 1 },
   center: { alignItems: 'center', justifyContent: 'center', padding: Spacing.four },
