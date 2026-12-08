@@ -259,6 +259,16 @@ export default function LoanHubScreen() {
                 </Pressable>
               ) : null}
 
+              {openLoan ? (
+                <ThemedText
+                  type="small"
+                  themeColor="textSecondary"
+                  style={styles.center}
+                >
+                  {t("You can apply for a new loan once your current loan is fully repaid.")}
+                </ThemedText>
+              ) : (
+              <>
               <Pressable
                 accessibilityRole="button"
                 onPress={() => router.push("/(app)/loan/apply")}
@@ -285,6 +295,8 @@ export default function LoanHubScreen() {
                   amount: money(eligibleAmount ?? 0),
                 })}
               </ThemedText>
+              </>
+              )}
 
               {rates ? (
                 <Card>

@@ -49,10 +49,28 @@ export default function LoanApplyScreen() {
       .then(({ data }) => setEligibleAmount(data?.eligible_amount ?? 0));
   }, [group, session]);
 
+  // One open loan per member per group (request_loan enforces it too).
+  const [hasOpenLoan, setHasOpenLoan] = useState(false);
+  useEffect(() => {
+    if (!group || !session) return;
+    supabase
+      .from('loans')
+      .select('id', { count: 'exact', head: true })
+      .eq('group_id', group.id)
+      .eq('borrower_id', session.user.id)
+      .in('status', ['pending_review', 'approved', 'disbursed', 'repaying'])
+      .then(({ count }) => setHasOpenLoan((count ?? 0) > 0));
+  }, [group, session]);
+
   async function handleSubmit() {
     setError(null);
     const numericAmount = Number(amount);
     const numericTerm = Number(termWeeks);
+
+    if (hasOpenLoan) {
+      setError('You already have an open loan in this group.');
+      return;
+    }
 
     if (!numericAmount || numericAmount <= 0) {
       setError('Enter an amount.');
@@ -122,7 +140,13 @@ export default function LoanApplyScreen() {
             </ThemedText>
           ) : null}
 
-          <Button title={t('Submit Application')} onPress={handleSubmit} loading={submitting} />
+          {hasOpenLoan ? (
+            <ThemedText type="small" themeColor="danger">
+              {t('You can apply for a new loan once your current loan is fully repaid.')}
+            </ThemedText>
+          ) : null}
+
+          <Button title={t('Submit Application')} onPress={handleSubmit} loading={submitting} disabled={hasOpenLoan} />
         </ScrollView>
       </SafeAreaView>
     </ThemedView>

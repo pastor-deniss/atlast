@@ -1146,4 +1146,7 @@ export const sw: Record<string, string> = {
   "1 complaint sent to AtLast": "Lalamiko 1 limetumwa AtLast",
   "1 complaint waiting over {days} days": "Lalamiko 1 linasubiri zaidi ya siku {days}",
   "1 application waiting over {days} days": "Ombi 1 linasubiri zaidi ya siku {days}",
+  "You can apply for a new loan once your current loan is fully repaid.": "Unaweza kuomba mkopo mpya baada ya kulipa mkopo wako wa sasa wote.",
+  "You already have an open loan in this group.": "Tayari una mkopo ambao haujakamilika katika kikundi hiki.",
+  "Requested amount exceeds your eligible amount.": "Kiasi ulichoomba kinazidi kiasi unachostahili.",
 };
