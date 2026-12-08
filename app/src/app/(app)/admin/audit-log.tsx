@@ -35,6 +35,7 @@ const ENTITY_FILTERS = [
   { key: 'member_complaint', label: 'Complaints' },
   { key: 'access_code', label: 'Access codes' },
   { key: 'announcement', label: 'Announcements' },
+  { key: 'group_admin_replacement', label: 'Leadership' },
   { key: 'group', label: 'Group settings' },
 ] as const;
 type EntityFilter = (typeof ENTITY_FILTERS)[number]['key'];

@@ -17,6 +17,7 @@ import { fetchAnnouncements, type Announcement } from '@/lib/announcements';
 import { countActiveComplaints } from '@/lib/complaints';
 import { defaultRate, fetchLoanRates, formatRate, type LoanDue, type LoanRates } from '@/lib/loans';
 import { countUnread } from '@/lib/notifications';
+import { replacementWaitingOnMe } from '@/lib/admin-replacement';
 import { fetchIsAtlastAdmin, ruleVoteWaitingOnMe } from '@/lib/group-rules';
 import { fetchMyPendingApprovals, type SpendRequest } from '@/lib/spending';
 import { useSession } from '@/lib/auth/session-context';
@@ -94,6 +95,7 @@ export default function HomeScreen() {
   const [reviewsWaiting, setReviewsWaiting] = useState(0);
   const [spendWaiting, setSpendWaiting] = useState<SpendRequest[]>([]);
   const [ruleVote, setRuleVote] = useState<string | null>(null);
+  const [leadership, setLeadership] = useState<'sign' | 'vote' | null>(null);
   const [isAtlast, setIsAtlast] = useState(false);
   const [complaintsWaiting, setComplaintsWaiting] = useState(0);
   const [unread, setUnread] = useState(0);
@@ -198,6 +200,7 @@ export default function HomeScreen() {
     setReviewsWaiting(reviewCount ?? 0);
     setSpendWaiting(await fetchMyPendingApprovals(group.id, userId));
     setRuleVote(await ruleVoteWaitingOnMe(group.id, userId));
+    setLeadership(await replacementWaitingOnMe(group.id, userId));
 
     // Admins: member complaints still to answer (their own don't count --
     // another admin has to answer those).
@@ -355,6 +358,32 @@ export default function HomeScreen() {
         </View>
 
         <View style={styles.body}>
+          {leadership ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.push('/(app)/group-leadership')}
+              style={[styles.alert, scheme === 'dark' ? styles.alertDark : styles.alertLight]}>
+              <SymbolView
+                name={{ ios: 'person.2.badge.gearshape', android: 'manage_accounts', web: 'manage_accounts' }}
+                size={22}
+                tintColor={scheme === 'dark' ? Brand.gold : '#9A5B00'}
+              />
+              <View style={styles.flexShrink}>
+                <ThemedText type="smallBold" style={{ color: scheme === 'dark' ? Brand.gold : '#9A5B00' }}>
+                  {leadership === 'vote' ? t('Vote on a new Group Admin') : t('A petition for a new Group Admin')}
+                </ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  {leadership === 'vote' ? t('Secret ballot · Tap to vote') : t('Tap to read it and sign')}
+                </ThemedText>
+              </View>
+              <SymbolView
+                name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }}
+                size={18}
+                tintColor={theme.textSecondary}
+              />
+            </Pressable>
+          ) : null}
+
           {/* Jamii payouts / group charges this member must approve */}
           {ruleVote ? (
             <Pressable

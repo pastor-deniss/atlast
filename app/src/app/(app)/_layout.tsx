@@ -58,6 +58,7 @@ export default function AppLayout() {
         <Stack.Screen name="atlast/team" options={{ headerShown: true, title: t('AtLast Team') }} />
         <Stack.Screen name="atlast/new-group" options={{ headerShown: true, title: t('New group') }} />
         <Stack.Screen name="group-rules" options={{ headerShown: true, title: t('Group Rules') }} />
+        <Stack.Screen name="group-leadership" options={{ headerShown: true, title: t('Group leadership') }} />
         <Stack.Screen name="treasury/index" options={{ headerShown: true, title: t('Financial Control') }} />
         <Stack.Screen name="treasury/shareout" options={{ headerShown: true, title: t('Year-end Share-out') }} />
         <Stack.Screen name="coming-soon/[feature]" options={{ headerShown: true, title: '' }} />

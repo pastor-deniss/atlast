@@ -165,6 +165,34 @@ export function describe(n: AppNotification, t: Translate): { title: string; bod
           : { title: t('AtLast team role ended'), body: t('You are no longer on the AtLast team.') };
     case 'atlast.steward_assigned':
       return { title: t('New group to look after'), body: t('You are now the AtLast Steward of {group}.', { group }) };
+    case 'atlast.admin_inactive':
+      return {
+        title: t('Group Admin inactive'),
+        body: t('{group}: {name} has not signed in or done anything for {days} days.', { group, name, days: Number(p.days ?? 30) }),
+      };
+    case 'atlast.group_warning':
+      return { title: t('Warning: {group}', { group }), body: groupWarningText(p, t) };
+    case 'admin_replacement.petition':
+      return {
+        title: t('Petition for a new Group Admin'),
+        body: t('Members propose {name} as Group Admin. {needed} signatures are needed to open a vote.', { name, needed: Number(p.needed ?? 0) }),
+      };
+    case 'admin_replacement.vote_opened':
+      return {
+        title: t('Vote on a new Group Admin'),
+        body: t('Should {name} become Group Admin? {needed} yes votes are needed.', { name, needed: Number(p.needed ?? 0) }),
+      };
+    case 'admin_replacement.approved':
+      return { title: t('New Group Admin'), body: t('{name} is now the Group Admin of {group}.', { name, group }) };
+    case 'admin_replacement.rejected':
+      return { title: t('Group Admin vote failed'), body: t('Not enough members voted for {name}.', { name }) };
+    case 'admin_replacement.expired':
+      return { title: t('Group Admin request closed'), body: t('The request to make {name} Group Admin ran out of time.', { name }) };
+    case 'admin_replacement.cancelled':
+      return {
+        title: t('Group Admin request stopped'),
+        body: p.reason ? String(p.reason) : t('The request to make {name} Group Admin was withdrawn.', { name }),
+      };
     case 'access.reset_issued':
       return {
         title: t('PIN reset code made for you'),
@@ -177,6 +205,38 @@ export function describe(n: AppNotification, t: Translate): { title: string; bod
       };
     default:
       return { title: t('Notification'), body: '' };
+  }
+}
+
+// Same wording as the AtLast Console's warning flags (src/lib/ecosystem.ts).
+function groupWarningText(p: AppNotification['params'], t: Translate): string {
+  const count = Number(p.count ?? 0);
+  const days = Number(p.days ?? 0);
+  switch (p.flag) {
+    case 'cash_mismatch':
+      return t('Last cash count was off by {amount}', { amount: money(p) });
+    case 'no_cash_count':
+      return t('No cash count for over {days} days', { days });
+    case 'defaulted':
+      return count === 1 ? t('1 defaulted loan') : t('{count} defaulted loans', { count });
+    case 'overdue':
+      return count === 1 ? t('1 overdue loan') : t('{count} overdue loans', { count });
+    case 'investigate':
+      return count === 1 ? t('1 payment to investigate') : t('{count} payments to investigate', { count });
+    case 'complaints_waiting':
+      return count === 1
+        ? t('1 complaint waiting over {days} days', { days })
+        : t('{count} complaints waiting over {days} days', { count, days });
+    case 'applications_waiting':
+      return count === 1
+        ? t('1 application waiting over {days} days', { days })
+        : t('{count} applications waiting over {days} days', { count, days });
+    case 'pin_resets':
+      return t('{count} PIN resets in {days} days', { count, days });
+    case 'reversals':
+      return t('{count} reversed payments in {days} days', { count, days });
+    default:
+      return '';
   }
 }
 
@@ -214,8 +274,10 @@ export function destination(n: AppNotification): Href | null {
         : '/(app)/group-dashboard';
     case 'spend':
       return { pathname: '/(app)/spending/[id]', params: { id } };
+    case 'admin_replacement':
+      return '/(app)/group-leadership';
     case 'atlast':
-      return n.kind === 'atlast.steward_assigned'
+      return n.kind === 'atlast.steward_assigned' || n.kind === 'atlast.group_warning' || n.kind === 'atlast.admin_inactive'
         ? { pathname: '/(app)/atlast/group/[id]', params: { id } }
         : n.params?.role
           ? '/(app)/atlast'
@@ -249,6 +311,12 @@ export function iconFor(kind: string): [string, string] {
       return ['chart.pie', 'pie_chart'];
     case 'rule_change':
       return ['lock.shield', 'gpp_good'];
+    case 'admin_replacement':
+      return ['person.2.badge.gearshape', 'manage_accounts'];
+    case 'atlast':
+      return kind === 'atlast.group_warning' || kind === 'atlast.admin_inactive'
+        ? ['exclamationmark.triangle', 'warning']
+        : ['globe', 'public'];
     default:
       return ['bell', 'notifications'];
   }

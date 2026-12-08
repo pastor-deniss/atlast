@@ -13,6 +13,15 @@ const ACTION_LABELS: Record<string, string> = {
   'announcement.archived': 'Announcement archived',
   'announcement.deleted': 'Announcement deleted',
 
+  'admin_replacement.started': 'Group Admin change started',
+  'admin_replacement.signed': 'Petition for a new Group Admin signed',
+  'admin_replacement.vote_opened': 'Vote on a new Group Admin opened',
+  'admin_replacement.voted': 'Vote cast on a new Group Admin',
+  'admin_replacement.approved': 'New Group Admin chosen by vote',
+  'admin_replacement.rejected': 'Vote for a new Group Admin failed',
+  'admin_replacement.cancelled': 'Group Admin change stopped',
+  'admin_replacement.expired': 'Group Admin change ran out of time',
+
   'atlast.staff_changed': 'AtLast team role changed',
   'atlast.steward_assigned': 'AtLast Steward assigned',
   'profile.made_atlast_admin': 'Made AtLast admin',

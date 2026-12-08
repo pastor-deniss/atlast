@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { BarList } from '@/components/charts/bar-list';
 import { HealthGauge } from '@/components/charts/health-gauge';
+import { AdminReplacementView } from '@/components/admin-replacement-view';
 import { GroupRulesView } from '@/components/group-rules-view';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -22,7 +23,7 @@ import { useT } from '@/lib/i18n';
 import { fetchNames } from '@/lib/spending';
 import { supabase } from '@/lib/supabase';
 
-type Tab = 'overview' | 'complaints' | 'rules' | 'members' | 'audit';
+type Tab = 'overview' | 'complaints' | 'rules' | 'leadership' | 'members' | 'audit';
 type MemberRow = { user_id: string; role: string; status: string; name: string };
 
 // One group in the AtLast console: its rules (same view members see, with
@@ -100,7 +101,7 @@ export default function AtlastGroupScreen() {
           {group.name}
         </ThemedText>
         <View style={[styles.tabRow, styles.wrap]}>
-          {(['overview', 'complaints', 'rules', 'members', 'audit'] as const).map((k) => {
+          {(['overview', 'complaints', 'rules', 'leadership', 'members', 'audit'] as const).map((k) => {
             const on = tab === k;
             return (
               <Pressable
@@ -110,7 +111,7 @@ export default function AtlastGroupScreen() {
                 onPress={() => setTab(k)}
                 style={[styles.chip, { backgroundColor: on ? theme.primary : theme.backgroundSelected }]}>
                 <ThemedText type="small" style={{ color: on ? theme.onPrimary : theme.text }}>
-                  {k === 'overview' ? t('Overview') : k === 'complaints' ? t('Complaints') : k === 'rules' ? t('Group Rules') : k === 'members' ? t('Members') : t('Audit Log')}
+                  {k === 'overview' ? t('Overview') : k === 'complaints' ? t('Complaints') : k === 'rules' ? t('Group Rules') : k === 'leadership' ? t('Leadership') : k === 'members' ? t('Members') : t('Audit Log')}
                 </ThemedText>
               </Pressable>
             );
@@ -197,6 +198,8 @@ export default function AtlastGroupScreen() {
         </ScrollView>
       ) : tab === 'rules' ? (
         <GroupRulesView groupId={id} currency={group.currency} />
+      ) : tab === 'leadership' ? (
+        <AdminReplacementView groupId={id} />
       ) : tab === 'complaints' ? (
         <ScrollView contentContainerStyle={styles.content}>
           <View style={styles.column}>

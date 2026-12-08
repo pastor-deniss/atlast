@@ -161,6 +161,13 @@ export default function MoreScreen() {
             subtitle={t('Group rules, your account statement and members')}
             onPress={() => router.push('/(app)/group-dashboard')}
           />
+          <Divider />
+          <MenuRow
+            iconName={icon('person.2.badge.gearshape', 'manage_accounts')}
+            title={t('Group leadership')}
+            subtitle={t('Your Group Admin, and changing them by member vote')}
+            onPress={() => router.push('/(app)/group-leadership')}
+          />
         </Card>
       ) : null}
 
