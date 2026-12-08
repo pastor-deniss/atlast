@@ -7,6 +7,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/ui/button';
 import { Spacing } from '@/constants/theme';
+import { functionErrorMessage } from '@/lib/function-error';
 import { supabase } from '@/lib/supabase';
 import { useT } from '@/lib/i18n';
 
@@ -68,7 +69,7 @@ export default function AdminMembershipReviewScreen() {
       body: { membership_id: id },
     });
     setBusy(false);
-    const errorMessage = (data as { error?: string })?.error ?? fnError?.message;
+    const errorMessage = (data as { error?: string } | null)?.error ?? (await functionErrorMessage(fnError));
     if (errorMessage) {
       setError(errorMessage);
       return;

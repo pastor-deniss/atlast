@@ -10,6 +10,7 @@ import { TextField } from '@/components/ui/text-field';
 import { Spacing } from '@/constants/theme';
 import { formatDateTime } from '@/lib/datetime';
 import { useMembership } from '@/lib/membership-context';
+import { functionErrorMessage } from '@/lib/function-error';
 import { supabase } from '@/lib/supabase';
 import { useT } from '@/lib/i18n';
 import { paymentMethodLabel } from '@/lib/payment-methods';
@@ -129,7 +130,7 @@ export default function AdminTransactionDetailScreen() {
       },
     });
     setBusy(false);
-    const errorMessage = (data as { error?: string })?.error ?? fnError?.message;
+    const errorMessage = (data as { error?: string } | null)?.error ?? (await functionErrorMessage(fnError));
     if (errorMessage) {
       setError(errorMessage);
       return;
@@ -146,7 +147,7 @@ export default function AdminTransactionDetailScreen() {
       body: { transaction_id: id, reason: reverseReason.trim() || undefined },
     });
     setBusy(false);
-    const errorMessage = (data as { error?: string })?.error ?? fnError?.message;
+    const errorMessage = (data as { error?: string } | null)?.error ?? (await functionErrorMessage(fnError));
     if (errorMessage) {
       setError(errorMessage);
       return;

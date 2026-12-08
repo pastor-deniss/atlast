@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { TextField } from '@/components/ui/text-field';
 import { Spacing } from '@/constants/theme';
 import { useMembership } from '@/lib/membership-context';
+import { functionErrorMessage } from '@/lib/function-error';
 import { supabase } from '@/lib/supabase';
 import { useT } from '@/lib/i18n';
 
@@ -78,7 +79,7 @@ export default function JoinGroupScreen() {
     });
     setApplyingTo(null);
     if (fnError || (data as { error?: string })?.error) {
-      setError((data as { error?: string })?.error ?? fnError!.message);
+      setError((data as { error?: string } | null)?.error ?? (await functionErrorMessage(fnError)));
       return;
     }
     await refetch();

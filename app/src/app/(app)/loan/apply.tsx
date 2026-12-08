@@ -10,6 +10,7 @@ import { TextField } from '@/components/ui/text-field';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useSession } from '@/lib/auth/session-context';
+import { functionErrorMessage } from '@/lib/function-error';
 import { useMembership } from '@/lib/membership-context';
 import { supabase } from '@/lib/supabase';
 import { useT } from '@/lib/i18n';
@@ -80,7 +81,7 @@ export default function LoanApplyScreen() {
     });
     setSubmitting(false);
 
-    const errorMessage = (data as { error?: string })?.error ?? fnError?.message;
+    const errorMessage = (data as { error?: string } | null)?.error ?? (await functionErrorMessage(fnError));
     if (errorMessage) {
       setError(errorMessage);
       return;
