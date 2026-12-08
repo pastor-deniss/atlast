@@ -1193,4 +1193,16 @@ export const sw: Record<string, string> = {
   "Spending": "Matumizi",
   "Access codes": "Misimbo ya kuingia",
   "Group settings": "Mipangilio ya kikundi",
+  // 4-digit PINs
+  "Enter a 4-digit PIN": "Weka PIN yenye tarakimu 4",
+  "Enter a 4-digit PIN.": "Weka PIN yenye tarakimu 4.",
+  "Enter your 4-digit PIN.": "Weka PIN yako yenye tarakimu 4.",
+  "Enter your PIN.": "Weka PIN yako.",
+  "Enter your current 4-digit PIN.": "Weka PIN yako ya sasa yenye tarakimu 4.",
+  "Your Group Admin or Treasurer gives you a one-time code. Enter it with your phone number, then choose a 4-digit PIN you will use to sign in.": "Msimamizi wa Kikundi au Mweka Hazina atakupa msimbo wa mara moja. Uweke pamoja na namba yako ya simu, kisha chagua PIN ya tarakimu 4 utakayotumia kuingia.",
+  "Choose a 4-digit PIN": "Chagua PIN ya tarakimu 4",
+  "Your PIN must be 4 digits.": "PIN yako lazima iwe na tarakimu 4.",
+  "Enter your phone number and 4-digit PIN.": "Weka namba yako ya simu na PIN ya tarakimu 4.",
+  "Too many wrong PINs. Try again in 1 hour.": "Umekosea PIN mara nyingi mno. Jaribu tena baada ya saa 1.",
+  "Too many wrong PINs. Try again in 24 hours.": "Umekosea PIN mara nyingi mno. Jaribu tena baada ya saa 24.",
 };

@@ -1,4 +1,4 @@
-// pin-auth: sign in with phone number + 6-digit PIN, no SMS.
+// pin-auth: sign in with phone number + 4-digit PIN, no SMS.
 // Rules live in SQL (.scratch/atlast-mvp-spec/pin-sign-in.sql).
 //
 //   issue     (signed in) Group Admin / Treasurer / AtLast admin gets a
@@ -10,8 +10,9 @@
 //   change_pin (signed in) { current_pin, new_pin }.
 //
 // The Supabase password is HMAC-SHA256(PIN_PEPPER, user_id:pin), never the
-// PIN itself, so PINs can only be tried through here, where 5 wrong ones
-// lock the number for 15 minutes.
+// PIN itself, so PINs can only be tried through here. Every 5 wrong ones lock
+// the number: 15 minutes, then 1 hour, then 24 hours each time
+// (record_pin_sign_in, .scratch/atlast-mvp-spec/pin-4-digits-lockout.sql).
 //
 // Deploy with --no-verify-jwt: activate and sign_in have no session; issue
 // checks the caller's token itself.
@@ -24,7 +25,8 @@ const PIN_PEPPER = Deno.env.get('PIN_PEPPER');
 
 // No 0/O, 1/I/L: easy to read out and type.
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-const WEAK_PINS = new Set(['000000', '111111', '123456', '654321', '112233', '121212']);
+const WEAK_PINS = new Set(['0000', '1111', '2222', '3333', '4444', '5555', '6666', '7777', '8888', '9999', '1234', '4321', '0123', '9876', '1212', '1122', '2580', '0852']);
+const PIN_RE = /^\d{4}$/;
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -35,6 +37,14 @@ const reply = (body: unknown, status = 200) => Response.json(body, { status, hea
 const fail = (error: string, status = 400) => reply({ error }, status);
 
 const admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, { auth: { persistSession: false } });
+
+// Fixed sentences (the app translates them), chosen by how long is left.
+function lockedMessage(until: string) {
+  const minutes = (new Date(until).getTime() - Date.now()) / 60000;
+  if (minutes <= 15) return 'Too many wrong PINs. Try again in 15 minutes.';
+  if (minutes <= 60) return 'Too many wrong PINs. Try again in 1 hour.';
+  return 'Too many wrong PINs. Try again in 24 hours.';
+}
 
 const digits = (s: unknown) => String(s ?? '').replace(/\D/g, '');
 const hex = (buf: ArrayBuffer) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -98,7 +108,7 @@ async function handleActivate(p: Record<string, unknown>) {
   const pin = String(p.pin ?? '');
   const codeText = normalizeCode(p.code);
   if (phone.length < 9) return fail('Enter a valid phone number.');
-  if (!/^\d{6}$/.test(pin)) return fail('Your PIN must be 6 digits.');
+  if (!PIN_RE.test(pin)) return fail('Your PIN must be 4 digits.');
   if (WEAK_PINS.has(pin)) return fail('That PIN is too easy to guess. Choose a different one.');
   if (codeText.length !== 8) return fail('Enter the 8-character code.');
 
@@ -150,11 +160,11 @@ async function handleActivate(p: Record<string, unknown>) {
 async function handleSignIn(p: Record<string, unknown>) {
   const phone = digits(p.phone);
   const pin = String(p.pin ?? '');
-  if (phone.length < 9 || !/^\d{6}$/.test(pin)) return fail('Enter your phone number and 6-digit PIN.');
+  if (phone.length < 9 || !PIN_RE.test(pin)) return fail('Enter your phone number and 4-digit PIN.');
 
   const { data: lockedUntil } = await admin.rpc('pin_sign_in_locked_until', { p_phone: phone });
   if (lockedUntil) {
-    return reply({ error: 'Too many wrong PINs. Try again in 15 minutes.', locked_until: lockedUntil }, 429);
+    return reply({ error: lockedMessage(lockedUntil), locked_until: lockedUntil }, 429);
   }
 
   const userId = await userIdForPhone(phone);
@@ -162,7 +172,7 @@ async function handleSignIn(p: Record<string, unknown>) {
   await admin.rpc('record_pin_sign_in', { p_phone: phone, p_ok: !!session });
   if (!session) {
     const { data: nowLocked } = await admin.rpc('pin_sign_in_locked_until', { p_phone: phone });
-    if (nowLocked) return reply({ error: 'Too many wrong PINs. Try again in 15 minutes.', locked_until: nowLocked }, 429);
+    if (nowLocked) return reply({ error: lockedMessage(nowLocked), locked_until: nowLocked }, 429);
     return fail('Phone number or PIN is wrong.', 401);
   }
   return reply({ session });
@@ -178,14 +188,14 @@ async function handleChangePin(req: Request, p: Record<string, unknown>) {
 
   const current = String(p.current_pin ?? '');
   const next = String(p.new_pin ?? '');
-  if (!/^\d{6}$/.test(next)) return fail('Your PIN must be 6 digits.');
+  if (!PIN_RE.test(next)) return fail('Your PIN must be 4 digits.');
   if (WEAK_PINS.has(next)) return fail('That PIN is too easy to guess. Choose a different one.');
 
   const { data: lockedUntil } = await admin.rpc('pin_sign_in_locked_until', { p_phone: phone });
-  if (lockedUntil) return reply({ error: 'Too many wrong PINs. Try again in 15 minutes.' }, 429);
+  if (lockedUntil) return reply({ error: lockedMessage(lockedUntil) }, 429);
 
   // Checking the current PIN opens a throwaway session; close it again.
-  const check = /^\d{6}$/.test(current) ? await signIn(phone, userId, current) : null;
+  const check = PIN_RE.test(current) ? await signIn(phone, userId, current) : null;
   await admin.rpc('record_pin_sign_in', { p_phone: phone, p_ok: !!check });
   if (!check) return fail('Your current PIN is wrong.');
   await admin.auth.admin.signOut(check.access_token, 'local');

@@ -39,8 +39,9 @@ export default function UnlockScreen() {
 
   async function handleUnlock() {
     setError(null);
-    if (pin.length !== 6) {
-      setError('Enter your 6-digit PIN.');
+    // 4 digits now; a phone set up before 2026-12-08 may still hold a 6-digit PIN.
+    if (pin.length < 4) {
+      setError('Enter your PIN.');
       return;
     }
     setChecking(true);

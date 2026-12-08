@@ -1,18 +1,17 @@
-import { setPin } from '@/lib/auth/pin';
+import { PIN_LENGTH, setPin, WEAK_PINS } from '@/lib/auth/pin';
 import { functionErrorMessage } from '@/lib/function-error';
 import { supabase } from '@/lib/supabase';
 
-// Sign-in with phone number + 6-digit PIN, no SMS (Edge Function `pin-auth`,
+// Sign-in with phone number + 4-digit PIN, no SMS (Edge Function `pin-auth`,
 // rules in .scratch/atlast-mvp-spec/pin-sign-in.sql). A Group Admin or the
 // Treasurer hands out a one-time access code in person: an invite for a new
 // person, or a reset for a member who forgot their PIN. Codes last 48 hours.
 
-export const PIN_LENGTH = 6;
-const WEAK_PINS = new Set(['000000', '111111', '123456', '654321', '112233', '121212']);
+export { PIN_LENGTH };
 
 /** Same rule as the server; checked here first so the member hears it sooner. */
 export function pinProblem(pin: string, confirm?: string): string | null {
-  if (!/^\d{6}$/.test(pin)) return 'Your PIN must be 6 digits.';
+  if (!new RegExp(`^\\d{${PIN_LENGTH}}$`).test(pin)) return 'Your PIN must be 4 digits.';
   if (WEAK_PINS.has(pin)) return 'That PIN is too easy to guess. Choose a different one.';
   if (confirm !== undefined && pin !== confirm) return "The PINs don't match.";
   return null;

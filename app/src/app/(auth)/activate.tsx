@@ -69,7 +69,7 @@ export default function ActivateScreen() {
       <SafeAreaView style={styles.flex} edges={['bottom']}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <ThemedText type="default" themeColor="textSecondary">
-            {t('Your Group Admin or Treasurer gives you a one-time code. Enter it with your phone number, then choose a 6-digit PIN you will use to sign in.')}
+            {t('Your Group Admin or Treasurer gives you a one-time code. Enter it with your phone number, then choose a 4-digit PIN you will use to sign in.')}
           </ThemedText>
 
           <PhoneField
@@ -89,7 +89,7 @@ export default function ActivateScreen() {
             style={styles.codeInput}
           />
 
-          {pinInput(pin, setPin, t('Choose a 6-digit PIN'))}
+          {pinInput(pin, setPin, t('Choose a 4-digit PIN'))}
           {pinInput(confirm, setConfirm, t('Enter the PIN again'))}
 
           {error ? (

@@ -14,7 +14,7 @@ import { useT } from '@/lib/i18n';
 import { COUNTRIES, isValidE164, toE164, type CountryCode } from '@/lib/phone';
 import { PIN_LENGTH, signInWithPin } from '@/lib/pin-auth';
 
-// Phone number + 6-digit PIN, no SMS. Once the session opens, the root
+// Phone number + 4-digit PIN, no SMS. Once the session opens, the root
 // layout's guards move the member into the app.
 export default function SignInScreen() {
   const router = useRouter();
@@ -37,7 +37,7 @@ export default function SignInScreen() {
       return;
     }
     if (pin.length !== PIN_LENGTH) {
-      setError('Enter your 6-digit PIN.');
+      setError('Enter your 4-digit PIN.');
       return;
     }
     setSubmitting(true);

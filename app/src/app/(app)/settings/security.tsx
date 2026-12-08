@@ -13,7 +13,7 @@ import {
   setBiometricEnabled,
 } from '@/lib/auth/biometric';
 import { useT } from '@/lib/i18n';
-import { changePin, pinProblem } from '@/lib/pin-auth';
+import { changePin, PIN_LENGTH, pinProblem } from '@/lib/pin-auth';
 
 export default function SecuritySettingsScreen() {
   const t = useT();
@@ -40,8 +40,8 @@ export default function SecuritySettingsScreen() {
 
   async function handleCheckCurrentPin() {
     setError(null);
-    if (currentPin.length !== 6) {
-      setError('Enter your current 6-digit PIN.');
+    if (currentPin.length !== PIN_LENGTH) {
+      setError('Enter your current 4-digit PIN.');
       return;
     }
     // Checked by the server when the new PIN is saved: the PIN is the
@@ -51,8 +51,8 @@ export default function SecuritySettingsScreen() {
 
   async function handleSetNewPin() {
     setError(null);
-    if (newPin.length !== 6 || confirmPin.length !== 6) {
-      setError('Enter a 6-digit PIN.');
+    if (newPin.length !== PIN_LENGTH || confirmPin.length !== PIN_LENGTH) {
+      setError('Enter a 4-digit PIN.');
       return;
     }
     if (newPin !== confirmPin) {
@@ -100,10 +100,10 @@ export default function SecuritySettingsScreen() {
               <TextField
                 label={t('Current PIN')}
                 value={currentPin}
-                onChangeText={(v) => setCurrentPin(v.replace(/\D/g, '').slice(0, 6))}
+                onChangeText={(v) => setCurrentPin(v.replace(/\D/g, '').slice(0, PIN_LENGTH))}
                 keyboardType="number-pad"
                 secureTextEntry
-                maxLength={6}
+                maxLength={PIN_LENGTH}
                 style={styles.pinInput}
               />
               <Button title={t('Continue')} onPress={handleCheckCurrentPin} />
@@ -113,19 +113,19 @@ export default function SecuritySettingsScreen() {
               <TextField
                 label={t('New PIN')}
                 value={newPin}
-                onChangeText={(v) => setNewPin(v.replace(/\D/g, '').slice(0, 6))}
+                onChangeText={(v) => setNewPin(v.replace(/\D/g, '').slice(0, PIN_LENGTH))}
                 keyboardType="number-pad"
                 secureTextEntry
-                maxLength={6}
+                maxLength={PIN_LENGTH}
                 style={styles.pinInput}
               />
               <TextField
                 label={t('Confirm New PIN')}
                 value={confirmPin}
-                onChangeText={(v) => setConfirmPin(v.replace(/\D/g, '').slice(0, 6))}
+                onChangeText={(v) => setConfirmPin(v.replace(/\D/g, '').slice(0, PIN_LENGTH))}
                 keyboardType="number-pad"
                 secureTextEntry
-                maxLength={6}
+                maxLength={PIN_LENGTH}
                 style={styles.pinInput}
               />
               <Button title={t('Save New PIN')} onPress={handleSetNewPin} loading={submitting} />

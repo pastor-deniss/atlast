@@ -9,17 +9,12 @@ import { Platform } from 'react-native';
  */
 const PIN_HASH_KEY = 'thrive_pin_hash';
 
-// A handful of trivially-guessable PINs rejected at Create PIN (ticket 14) —
-// a UX nicety, not a security boundary (a 6-digit local PIN's real
-// protection is the device lock + rate limiting, not entropy).
-const WEAK_PINS = new Set([
-  '000000',
-  '111111',
-  '123456',
-  '654321',
-  '112233',
-  '121212',
-]);
+/** AtLast PINs are 4 digits (the same PIN signs in and unlocks the device). */
+export const PIN_LENGTH = 4;
+
+// Trivially-guessable PINs, refused here and by the pin-auth Edge Function
+// (keep the two lists the same).
+export const WEAK_PINS = new Set(['0000', '1111', '2222', '3333', '4444', '5555', '6666', '7777', '8888', '9999', '1234', '4321', '0123', '9876', '1212', '1122', '2580', '0852']);
 
 export function isWeakPin(pin: string): boolean {
   return WEAK_PINS.has(pin);

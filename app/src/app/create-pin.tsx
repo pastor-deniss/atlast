@@ -9,7 +9,7 @@ import { TextField } from '@/components/ui/text-field';
 import { Spacing } from '@/constants/theme';
 import { useAppLock } from '@/lib/auth/app-lock-context';
 import { isBiometricSupported, setBiometricEnabled } from '@/lib/auth/biometric';
-import { isWeakPin, setPin } from '@/lib/auth/pin';
+import { isWeakPin, PIN_LENGTH, setPin } from '@/lib/auth/pin';
 import { useT } from '@/lib/i18n';
 
 export default function CreatePinScreen() {
@@ -30,8 +30,8 @@ export default function CreatePinScreen() {
   async function handleNext() {
     setError(null);
 
-    if (pin.length !== 6 || confirmPin.length !== 6) {
-      setError('Enter a 6-digit PIN.');
+    if (pin.length !== PIN_LENGTH || confirmPin.length !== PIN_LENGTH) {
+      setError('Enter a 4-digit PIN.');
       return;
     }
     if (pin !== confirmPin) {
@@ -63,21 +63,21 @@ export default function CreatePinScreen() {
           </ThemedText>
 
           <TextField
-            label={t('Enter a 6-digit PIN')}
+            label={t('Enter a 4-digit PIN')}
             value={pin}
-            onChangeText={(v) => setPinValue(v.replace(/\D/g, '').slice(0, 6))}
+            onChangeText={(v) => setPinValue(v.replace(/\D/g, '').slice(0, PIN_LENGTH))}
             keyboardType="number-pad"
             secureTextEntry
-            maxLength={6}
+            maxLength={PIN_LENGTH}
             style={styles.pinInput}
           />
           <TextField
             label={t('Confirm PIN')}
             value={confirmPin}
-            onChangeText={(v) => setConfirmPin(v.replace(/\D/g, '').slice(0, 6))}
+            onChangeText={(v) => setConfirmPin(v.replace(/\D/g, '').slice(0, PIN_LENGTH))}
             keyboardType="number-pad"
             secureTextEntry
-            maxLength={6}
+            maxLength={PIN_LENGTH}
             style={styles.pinInput}
           />
 
