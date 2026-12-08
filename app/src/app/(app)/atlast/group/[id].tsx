@@ -12,6 +12,7 @@ import { Card, Divider, Pill } from '@/components/ui/screen';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useSession } from '@/lib/auth/session-context';
+import { auditActionLabel } from '@/lib/audit-labels';
 import { formatDateTime } from '@/lib/datetime';
 import { canOversee, fetchAtlastAccess, groupNeedsFirstAdmin } from '@/lib/atlast-staff';
 import { CATEGORY_LABELS, COMPLAINT_COLUMNS, STATUS_LABELS, STATUS_TONES, type Complaint } from '@/lib/complaints';
@@ -282,7 +283,7 @@ export default function AtlastGroupScreen() {
                   <View key={a.id}>
                     {i > 0 ? <Divider /> : null}
                     <View style={styles.auditRow}>
-                      <ThemedText type="smallBold">{a.action}</ThemedText>
+                      <ThemedText type="smallBold">{t(auditActionLabel(a.action))}</ThemedText>
                       <ThemedText type="small" themeColor="textSecondary">
                         {a.actor_id ? names.get(a.actor_id) || t('Member') : t('System')} · {formatDateTime(a.created_at)}
                       </ThemedText>

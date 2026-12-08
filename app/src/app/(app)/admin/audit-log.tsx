@@ -7,6 +7,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/ui/button';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { auditActionLabel } from '@/lib/audit-labels';
 import { formatDateTime } from '@/lib/datetime';
 import { useMembership } from '@/lib/membership-context';
 import { supabase } from '@/lib/supabase';
@@ -22,13 +23,22 @@ type AuditEvent = {
   actor_name: string | null;
 };
 
-const ENTITY_FILTERS = ['all', 'vote', 'membership', 'loan', 'spend', 'transaction', 'reconciliation_case'] as const;
+// entity_type values as stored in audit_events, with their button labels.
+const ENTITY_FILTERS = [
+  { key: 'all', label: 'All' },
+  { key: 'loan', label: 'Loans' },
+  { key: 'membership', label: 'Members' },
+  { key: 'vote', label: 'Votes' },
+  { key: 'transaction', label: 'Transactions' },
+  { key: 'spend_request', label: 'Spending' },
+  { key: 'reconciliation_case', label: 'Reconciliation' },
+  { key: 'member_complaint', label: 'Complaints' },
+  { key: 'access_code', label: 'Access codes' },
+  { key: 'announcement', label: 'Announcements' },
+  { key: 'group', label: 'Group settings' },
+] as const;
+type EntityFilter = (typeof ENTITY_FILTERS)[number]['key'];
 const PAGE_SIZE = 25;
-
-function humanize(value: string) {
-  const s = value.replace(/[._]/g, ' ');
-  return s.charAt(0).toUpperCase() + s.slice(1);
-}
 
 // Ticket 19: `audit_events` is already narrow-scoped (ticket 13, Q3) --
 // discretionary/corrective actions only -- so this screen just paginates and
@@ -37,7 +47,7 @@ export default function AuditLogScreen() {
   const theme = useTheme();
   const { group, membership } = useMembership();
   const t = useT();
-  const [filter, setFilter] = useState<(typeof ENTITY_FILTERS)[number]>('all');
+  const [filter, setFilter] = useState<EntityFilter>('all');
   const [events, setEvents] = useState<AuditEvent[]>([]);
   const [page, setPage] = useState(0);
   const [hasMore, setHasMore] = useState(true);
@@ -110,10 +120,10 @@ export default function AuditLogScreen() {
             <View style={styles.filters}>
               {ENTITY_FILTERS.map((f) => (
                 <Button
-                  key={f}
-                  title={t(humanize(f))}
-                  variant={filter === f ? 'primary' : 'secondary'}
-                  onPress={() => setFilter(f)}
+                  key={f.key}
+                  title={t(f.label)}
+                  variant={filter === f.key ? 'primary' : 'secondary'}
+                  onPress={() => setFilter(f.key)}
                 />
               ))}
             </View>
@@ -127,7 +137,7 @@ export default function AuditLogScreen() {
           }
           renderItem={({ item }) => (
             <View style={[styles.row, { backgroundColor: theme.backgroundElement }]}>
-              <ThemedText type="default">{t(humanize(item.action))}</ThemedText>
+              <ThemedText type="default">{t(auditActionLabel(item.action))}</ThemedText>
               <ThemedText type="small" themeColor="textSecondary">
                 {t(item.actor_name ?? '')} · {formatDateTime(item.created_at)}
               </ThemedText>
